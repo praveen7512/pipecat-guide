@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Transports · Pipecat Visual Guide</title>
+<link rel="stylesheet" href="assets/vendor/atom-one-dark.min.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><header class="top"><button class="burger" aria-label="menu">☰</button><a class="brand" href="index.html"><span>Pipecat</span> Visual Guide</a>
+<span class="prog" id="prog"></span><span class="sha" title="33b076d79a874f56224bd90b13f656179452c99f">pipecat-ai/pipecat @ 33b076d</span></header>
+<div class="layout"><nav class="side"><div class="grp">Start</div><a data-id="index" href="index.html" class=""><span class="num">🏠</span>Start here</a><div class="grp">Reading plan</div><a data-id="readme" href="01-readme.html" class=""><span class="num">1</span>README.md</a><a data-id="agents" href="02-agents-md.html" class=""><span class="num">2</span>AGENTS.md</a><a data-id="pipeline" href="03-pipeline.html" class=""><span class="num">3a</span>pipeline.py</a><a data-id="task" href="04-task-and-pipeline-worker.html" class=""><span class="num">3b</span>task.py → PipelineWorker</a><a data-id="runner" href="05-runner-and-worker-runner.html" class=""><span class="num">3c</span>runner.py → WorkerRunner</a><a data-id="workers" href="06-workers.html" class=""><span class="num">3d</span>src/pipecat/workers/</a><a data-id="examples" href="07-examples-getting-started.html" class=""><span class="num">4</span>examples/getting-started</a><a data-id="frames" href="08-frames-and-processors.html" class=""><span class="num">5</span>Frames + FrameProcessor</a><a data-id="transports" href="09-transports.html" class="cur"><span class="num">5b</span>Transports</a><a data-id="services" href="10-services-stt-llm-tts.html" class=""><span class="num">6a</span>Services: STT / LLM / TTS</a><a data-id="sarvam" href="11-sarvam-provider.html" class=""><span class="num">6b</span>Sarvam provider</a><div class="grp">Contribute</div><a data-id="contributing" href="12-contributing.html" class=""><span class="num">🤝</span>Contributing in depth</a><div class="grp">Extras</div><a data-id="videos" href="videos.html" class=""><span class="num">🎬</span>Animations &amp; videos</a></nav><main>
+<div class="crumb">Step 5b · for Praveen</div>
+<h1>🎧 Transports</h1>
+<div class="meta"><span class="pill">⏱ 20 min</span><span class="pill">📄 src/pipecat/transports/</span><span class="pill sha">commit 33b076d</span></div>
+<div class="toc" id="toc"></div>
+
+<div class="tldr"><b class="t">TL;DR, 30 SECONDS</b><ul><li>A transport = the bot's ears and mouth. <code>BaseTransport</code> gives you two processors: <code>input()</code> (first in the pipeline) and <code>output()</code> (near the end).</li><li><code>BaseInputTransport</code>: device/network audio → <code>InputAudioRawFrame</code>s → downstream.</li><li><code>BaseOutputTransport</code>: audio/image frames → a <code>MediaSender</code> per destination → buffered chunks → <code>write_audio_frame()</code>.</li><li><code>local/audio.py</code> (PyAudio) is the simplest real implementation. We read it fully; the other transports are summarized.</li></ul></div>
+<div class="anim" id="anim-transports"><div class="ah"><b>🎞️ Transports: audio in → frames → audio out</b><span class="badge">in-page animation</span><a class="vid" href="videos/transports.mp4" target="_blank">🎬 MP4 version</a></div><div class="stage"></div><div class="cap"></div><div class="ctl"><button class="play">▶ Play</button><button class="prev">◀ Prev</button><button class="next">Next ▶</button><button class="restart">↺ Restart</button><div class="bar"><i></i></div><label style="font-size:13px">speed <select class="speed"><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select></label></div><script type="application/json">{"id": "transports", "title": "Transports: audio in \u2192 frames \u2192 audio out", "w": 1000, "h": 360, "stepMs": 3000, "nodes": [{"id": "mic", "label": "\ud83c\udfa4 mic / network", "x": 90, "y": 80, "w": 150, "color": "#495057"}, {"id": "in", "label": "BaseInputTransport", "sub": "e.g. LocalAudioInputTransport", "x": 300, "y": 80, "w": 230, "h": 58, "color": "#0c8599"}, {"id": "aq", "label": "_audio_in_queue", "sub": "_audio_task_handler", "x": 300, "y": 200, "w": 200, "color": "#5f3dc4"}, {"id": "mid", "label": "STT \u2192 LLM \u2192 TTS", "sub": "rest of pipeline", "x": 560, "y": 200, "w": 190, "color": "#7048e8"}, {"id": "out", "label": "BaseOutputTransport", "sub": "e.g. LocalAudioOutputTransport", "x": 700, "y": 80, "w": 230, "h": 58, "color": "#0c8599"}, {"id": "ms", "label": "MediaSender", "sub": "resample \u00b7 buffer \u00b7 chunk", "x": 820, "y": 200, "w": 200, "color": "#5f3dc4"}, {"id": "spk", "label": "\ud83d\udd0a speaker / network", "x": 820, "y": 310, "w": 190, "color": "#495057"}], "edges": [["mic", "in"], ["in", "aq"], ["aq", "mid"], ["mid", "out"], ["out", "ms"], ["ms", "spk"]], "steps": [{"caption": "StartFrame: the input transport <b>pushes StartFrame first</b>, then calls <code>start()</code>, so everyone downstream is started before audio flows. Output does the same.", "active": ["in", "out"], "moves": [{"from": "in", "to": "mid", "label": "StartFrame", "color": "#ffd43b", "dur": 0.5}, {"from": "mid", "to": "out", "label": "StartFrame", "color": "#ffd43b", "d": 0.5, "dur": 0.5}]}, {"caption": "Device callback (PyAudio thread for local) builds an <code>InputAudioRawFrame</code> \u2192 <code>push_audio_frame()</code>, safely handed to the event loop.", "active": ["mic", "in"], "moves": [{"from": "mic", "to": "in", "label": "20 ms PCM", "color": "#63e6be"}]}, {"caption": "<code>push_audio_frame</code> puts it in <code>_audio_in_queue</code> (if audio_in_enabled and not paused).", "moves": [{"from": "in", "to": "aq", "label": "InputAudioRawFrame", "color": "#63e6be"}]}, {"caption": "<code>_audio_task_handler</code>: optional <code>audio_in_filter</code>, skip empty audio, then push downstream if <code>audio_in_passthrough</code>.", "active": ["aq"], "moves": [{"from": "aq", "to": "mid", "label": "InputAudioRawFrame", "color": "#63e6be"}]}, {"caption": "The middle of the pipeline produces <code>TTSAudioRawFrame</code>s (a kind of <code>OutputAudioRawFrame</code>).", "active": ["mid"], "moves": [{"from": "mid", "to": "out", "label": "TTSAudioRawFrame", "color": "#63e6be"}]}, {"caption": "Output <code>process_frame</code>: a non-system downstream frame \u2192 <code>_handle_frame</code> \u2192 the <b>MediaSender</b> for its destination \u2192 <code>handle_audio_frame</code>: resample, buffer, cut into <code>audio_chunk_size</code> chunks.", "active": ["out", "ms"], "moves": [{"from": "out", "to": "ms", "label": "audio", "color": "#63e6be"}]}, {"caption": "The sender's audio task writes each chunk via <code>write_audio_frame()</code> (local: <code>stream.write</code> in a thread executor). Bot-speaking frames are emitted.", "active": ["ms", "spk"], "moves": [{"from": "ms", "to": "spk", "label": "chunk", "color": "#63e6be"}]}, {"caption": "<code>InterruptionFrame</code>: output pushes it on, then <code>handle_interruptions()</code> drains interruptible queued audio, so the bot stops talking quickly.", "active": ["out", "ms"], "set": {"ms": "queue drained"}, "moves": [{"from": "mid", "to": "out", "label": "InterruptionFrame", "color": "#ff8787", "dur": 0.5}, {"from": "out", "to": "ms", "label": "drain", "color": "#ff8787", "d": 0.5, "dur": 0.5}]}, {"caption": "EndFrame: input pushes it first and then <code>stop()</code>; output calls <code>stop()</code> then pushes it on. Everything shuts down cleanly.", "moves": [{"from": "in", "to": "mid", "label": "EndFrame", "color": "#dee2e6", "dur": 0.5}, {"from": "mid", "to": "out", "label": "EndFrame", "color": "#dee2e6", "d": 0.5, "dur": 0.5}]}]}</script></div>
+<h2>BaseTransport: the interface</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/transports/base_transport.py</span> · <b>BaseTransport</b><span class="r">lines 150–236</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/base_transport.py#L150-L236" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="150" class="">150</span><span data-l="151" class="skip">151-155</span><span data-l="156" class="">156</span><span data-l="157" class="">157</span><span data-l="158" class="">158</span><span data-l="159" class="">159</span><span data-l="160" class="">160</span><span data-l="161" class="">161</span><span data-l="162" class="">162</span><span data-l="163" class="">163</span><span data-l="164" class="skip">164-170</span><span data-l="171" class="">171</span><span data-l="172" class="">172</span><span data-l="173" class="">173</span><span data-l="174" class="">174</span><span data-l="175" class="">175</span><span data-l="176" class="">176</span><span data-l="177" class="skip">177-181</span><span data-l="182" class="">182</span><span data-l="183" class="">183</span><span data-l="184" class="">184</span><span data-l="185" class="">185</span><span data-l="186" class="skip">186-190</span><span data-l="191" class="">191</span><span data-l="192" class="">192</span><span data-l="193" class="">193</span><span data-l="194" class="">194</span><span data-l="195" class="">195</span><span data-l="196" class="">196</span><span data-l="197" class="">197</span><span data-l="198" class="">198</span><span data-l="199" class="">199</span><span data-l="200" class="">200</span><span data-l="201" class="skip">201-219</span><span data-l="220" class="">220</span><span data-l="221" class="">221</span><span data-l="222" class="">222</span><span data-l="223" class="skip">223-234</span><span data-l="235" class="">235</span><span data-l="236" class="">236</span></div><pre class="code"><code class="language-python">class BaseTransport(BaseObject):
+    # 📄 docstring hidden (lines 151-155), see repo
+
+    def __init__(
+        self,
+        *,
+        name: str | None = None,
+        input_name: str | None = None,
+        output_name: str | None = None,
+    ):
+        # 📄 docstring hidden (lines 164-170), see repo
+        super().__init__(name=name)
+        self._input_name = input_name
+        self._output_name = output_name
+
+    @abstractmethod
+    def input(self) -&gt; FrameProcessor:
+        # 📄 docstring hidden (lines 177-181), see repo
+        pass
+
+    @abstractmethod
+    def output(self) -&gt; FrameProcessor:
+        # 📄 docstring hidden (lines 186-190), see repo
+        pass
+
+    async def capture_participant_video(
+        self,
+        participant_id: str,
+        framerate: int | None = 30,
+        video_source: str = &quot;camera&quot;,
+        *,
+        on_request_only: bool = False,
+    ):
+        # 📄 docstring hidden (lines 201-219), see repo
+        logger.warning(f&quot;{self}: capturing participant video isn&#x27;t supported.&quot;)
+
+    def get_client_id(self, client: Any) -&gt; str:
+        # 📄 docstring hidden (lines 223-234), see repo
+        logger.warning(f&quot;{self}: getting a client id isn&#x27;t supported.&quot;)
+        return &quot;&quot;</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L150</span>Not a processor itself: a factory for two processors.</li><li data-idx="3" data-n="1"><span class="ln">L157</span>Optional names for the transport and its input/output processors.</li><li data-idx="16" data-n="1"><span class="ln">L176</span>Abstract: return the input processor.</li><li data-idx="21" data-n="1"><span class="ln">L185</span>Abstract: return the output processor.</li><li data-idx="25" data-n="1"><span class="ln">L193</span>Optional extras for video-capable transports.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>BaseInputTransport (base_input.py, 360 lines)</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/transports/base_input.py</span><span class="r">lines 249–312</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/base_input.py#L249-L312" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="249" class="">249</span><span data-l="250" class="skip">250-254</span><span data-l="255" class="">255</span><span data-l="256" class="">256</span><span data-l="257" class="">257</span><span data-l="258" class="">258</span><span data-l="259" class="skip">259-263</span><span data-l="264" class="">264</span><span data-l="265" class="">265</span><span data-l="266" class="">266</span><span data-l="267" class="">267</span><span data-l="268" class="">268</span><span data-l="269" class="">269</span><span data-l="270" class="">270</span><span data-l="271" class="">271</span><span data-l="272" class="skip">272-277</span><span data-l="278" class="">278</span><span data-l="279" class="">279</span><span data-l="280" class="">280</span><span data-l="281" class="">281</span><span data-l="282" class="">282</span><span data-l="283" class="">283</span><span data-l="284" class="">284</span><span data-l="285" class="">285</span><span data-l="286" class="">286</span><span data-l="287" class="">287</span><span data-l="288" class="">288</span><span data-l="289" class="">289</span><span data-l="290" class="">290</span><span data-l="291" class="">291</span><span data-l="292" class="">292</span><span data-l="293" class="">293</span><span data-l="294" class="">294</span><span data-l="295" class="">295</span><span data-l="296" class="">296</span><span data-l="297" class="">297</span><span data-l="298" class="">298</span><span data-l="299" class="">299</span><span data-l="300" class="">300</span><span data-l="301" class="">301</span><span data-l="302" class="">302</span><span data-l="303" class="">303</span><span data-l="304" class="">304</span><span data-l="305" class="">305</span><span data-l="306" class="">306</span><span data-l="307" class="">307</span><span data-l="308" class="">308</span><span data-l="309" class="">309</span><span data-l="310" class="">310</span><span data-l="311" class="">311</span><span data-l="312" class="">312</span></div><pre class="code"><code class="language-python">    async def push_video_frame(self, frame: InputImageRawFrame):
+        # 📄 docstring hidden (lines 250-254), see repo
+        if self._params.video_in_enabled and not self._paused:
+            await self.push_frame(frame)
+
+    async def push_audio_frame(self, frame: InputAudioRawFrame):
+        # 📄 docstring hidden (lines 259-263), see repo
+        if self._params.audio_in_enabled and not self._paused:
+            await self._audio_in_queue.put(frame)
+
+    #
+    # Frame processor
+    #
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 272-277), see repo
+        await super().process_frame(frame, direction)
+
+        # Specific system frames
+        if isinstance(frame, StartFrame):
+            # Push StartFrame before start(), because we want StartFrame to be
+            # processed by every processor before any other frame is processed.
+            await self.push_frame(frame, direction)
+            await self.start(frame)
+        elif isinstance(frame, CancelFrame):
+            await self.cancel(frame)
+            await self.push_frame(frame, direction)
+        # Audio pushed in from upstream (e.g. by RTVIProcessor) is fed through
+        # the same VAD/processing path as audio captured from the source,
+        # rather than forwarded as a plain system frame.
+        elif isinstance(frame, InputAudioRawFrame):
+            await self.push_audio_frame(frame)
+        # All other system frames
+        elif isinstance(frame, SystemFrame):
+            await self.push_frame(frame, direction)
+        # Control frames
+        elif isinstance(frame, InputTransportStartAudioStreamingFrame):
+            await self._start_audio_in_streaming()
+        elif isinstance(frame, EndFrame):
+            # Push EndFrame before stop(), because stop() waits on the task to
+            # finish and the task finishes when EndFrame is processed.
+            await self.push_frame(frame, direction)
+            await self.stop(frame)
+        elif isinstance(frame, StopFrame):
+            await self.push_frame(frame, direction)
+            await self.pause(frame)
+        elif isinstance(frame, FilterControlFrame) and self._params.audio_in_filter:
+            await self._params.audio_in_filter.process_frame(frame)
+        # Other frames
+        else:
+            await self.push_frame(frame, direction)</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L249</span>Video: pushed directly if enabled and not paused.</li><li data-idx="5" data-n="1"><span class="ln">L258</span>⭐ Audio: called by subclasses (device callback / network). Goes into the audio queue.</li><li data-idx="19" data-n="5"><span class="ln">L281–285</span>StartFrame pushed <b>before</b> <code>start()</code>, so every downstream processor starts before any audio.</li><li data-idx="24" data-n="3"><span class="ln">L286–288</span>Cancel: stop then forward.</li><li data-idx="30" data-n="2"><span class="ln">L292–293</span>Audio injected from upstream (e.g. by RTVI) takes the same path as device audio.</li><li data-idx="33" data-n="2"><span class="ln">L295–296</span>Other system frames: forward.</li><li data-idx="36" data-n="2"><span class="ln">L298–299</span>Start streaming on demand.</li><li data-idx="38" data-n="4"><span class="ln">L300–303</span>EndFrame: push first, then <code>stop()</code> (stop waits for the task that ends on EndFrame).</li><li data-idx="43" data-n="3"><span class="ln">L305–307</span>Stop: forward then pause.</li><li data-idx="49" data-n="2"><span class="ln">L311–312</span>Everything else: forward.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/transports/base_input.py</span><span class="r">lines 318–360</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/base_input.py#L318-L360" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="318" class="">318</span><span data-l="319" class="skip">319</span><span data-l="320" class="">320</span><span data-l="321" class="">321</span><span data-l="322" class="">322</span><span data-l="323" class="">323</span><span data-l="324" class="">324</span><span data-l="325" class="skip">325</span><span data-l="326" class="">326</span><span data-l="327" class="">327</span><span data-l="328" class="">328</span><span data-l="329" class="">329</span><span data-l="330" class="">330</span><span data-l="331" class="skip">331</span><span data-l="332" class="">332</span><span data-l="333" class="">333</span><span data-l="334" class="">334</span><span data-l="335" class="">335</span><span data-l="336" class="">336</span><span data-l="337" class="">337</span><span data-l="338" class="">338</span><span data-l="339" class="">339</span><span data-l="340" class="">340</span><span data-l="341" class="">341</span><span data-l="342" class="">342</span><span data-l="343" class="">343</span><span data-l="344" class="">344</span><span data-l="345" class="">345</span><span data-l="346" class="">346</span><span data-l="347" class="">347</span><span data-l="348" class="">348</span><span data-l="349" class="">349</span><span data-l="350" class="">350</span><span data-l="351" class="">351</span><span data-l="352" class="">352</span><span data-l="353" class="">353</span><span data-l="354" class="">354</span><span data-l="355" class="">355</span><span data-l="356" class="">356</span><span data-l="357" class="">357</span><span data-l="358" class="">358</span><span data-l="359" class="">359</span><span data-l="360" class="">360</span></div><pre class="code"><code class="language-python">    def _create_audio_task(self):
+        # 📄 docstring hidden (lines 319), see repo
+        if not self._audio_task and self._params.audio_in_enabled:
+            self._audio_in_queue = asyncio.Queue()
+            self._audio_task = self.create_task(self._audio_task_handler())
+
+    async def _cancel_audio_task(self):
+        # 📄 docstring hidden (lines 325), see repo
+        if self._audio_task:
+            await self.cancel_task(self._audio_task)
+            self._audio_task = None
+
+    async def _audio_task_handler(self):
+        # 📄 docstring hidden (lines 331), see repo
+        # Skip timeout handling until the first audio frame arrives (e.g. client
+        # not yet connected).
+        audio_received = False
+        while True:
+            try:
+                frame: InputAudioRawFrame = await asyncio.wait_for(
+                    self._audio_in_queue.get(), timeout=AUDIO_INPUT_TIMEOUT_SECS
+                )
+
+                # From now on, timeout should warn if there&#x27;s no audio.
+                audio_received = True
+
+                # Filter audio, if an audio filter is available.
+                if self._params.audio_in_filter:
+                    frame.audio = await self._params.audio_in_filter.filter(frame.audio)
+
+                # Skip frames with no audio data (e.g. filter is buffering).
+                if not frame.audio:
+                    self._audio_in_queue.task_done()
+                    continue
+
+                # Push audio downstream if passthrough is set.
+                if self._params.audio_in_passthrough:
+                    await self.push_frame(frame)
+
+                self._audio_in_queue.task_done()
+            except TimeoutError:
+                if not audio_received:
+                    continue</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="3"><span class="ln">L320–322</span>One audio task + queue, only if audio input is enabled.</li><li data-idx="12" data-n="1"><span class="ln">L330</span>The audio loop:</li><li data-idx="19" data-n="3"><span class="ln">L337–339</span>Wait for audio with a timeout.</li><li data-idx="27" data-n="2"><span class="ln">L345–346</span>Optional noise filter (e.g. Krisp, ai-coustics).</li><li data-idx="31" data-n="3"><span class="ln">L349–351</span>Filter may buffer, so skip empty frames.</li><li data-idx="36" data-n="2"><span class="ln">L354–355</span>⭐ Push audio downstream (to STT).</li><li data-idx="40" data-n="2"><span class="ln">L358–359</span>No audio yet (client not connected)? Keep waiting quietly.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>BaseOutputTransport (base_output.py, 1245 lines)</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/transports/base_output.py</span><span class="r">lines 362–424</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/base_output.py#L362-L424" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="362" class="">362</span><span data-l="363" class="skip">363-368</span><span data-l="369" class="">369</span><span data-l="370" class="">370</span><span data-l="371" class="">371</span><span data-l="372" class="">372</span><span data-l="373" class="">373</span><span data-l="374" class="">374</span><span data-l="375" class="">375</span><span data-l="376" class="">376</span><span data-l="377" class="">377</span><span data-l="378" class="">378</span><span data-l="379" class="">379</span><span data-l="380" class="">380</span><span data-l="381" class="">381</span><span data-l="382" class="">382</span><span data-l="383" class="">383</span><span data-l="384" class="">384</span><span data-l="385" class="">385</span><span data-l="386" class="">386</span><span data-l="387" class="">387</span><span data-l="388" class="">388</span><span data-l="389" class="">389</span><span data-l="390" class="">390</span><span data-l="391" class="">391</span><span data-l="392" class="">392</span><span data-l="393" class="">393</span><span data-l="394" class="">394</span><span data-l="395" class="">395</span><span data-l="396" class="">396</span><span data-l="397" class="">397</span><span data-l="398" class="skip">398</span><span data-l="399" class="">399</span><span data-l="400" class="">400</span><span data-l="401" class="">401</span><span data-l="402" class="">402</span><span data-l="403" class="">403</span><span data-l="404" class="">404</span><span data-l="405" class="">405</span><span data-l="406" class="">406</span><span data-l="407" class="">407</span><span data-l="408" class="">408</span><span data-l="409" class="">409</span><span data-l="410" class="">410</span><span data-l="411" class="">411</span><span data-l="412" class="">412</span><span data-l="413" class="">413</span><span data-l="414" class="">414</span><span data-l="415" class="">415</span><span data-l="416" class="">416</span><span data-l="417" class="">417</span><span data-l="418" class="">418</span><span data-l="419" class="">419</span><span data-l="420" class="">420</span><span data-l="421" class="">421</span><span data-l="422" class="">422</span><span data-l="423" class="">423</span><span data-l="424" class="">424</span></div><pre class="code"><code class="language-python">    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 363-368), see repo
+        await super().process_frame(frame, direction)
+
+        if isinstance(frame, StartFrame):
+            # Push StartFrame before start(), because we want StartFrame to be
+            # processed by every processor before any other frame is processed.
+            await self.push_frame(frame, direction)
+            await self.start(frame)
+        elif isinstance(frame, EndFrame):
+            await self.stop(frame)
+            # Keep pushing EndFrame down so all the pipeline stops nicely.
+            await self.push_frame(frame, direction)
+        elif isinstance(frame, CancelFrame):
+            await self.cancel(frame)
+            await self.push_frame(frame, direction)
+        elif isinstance(frame, InterruptionFrame):
+            await self.push_frame(frame, direction)
+            await self._handle_frame(frame)
+        elif isinstance(frame, OutputTransportMessageUrgentFrame):
+            await self.send_message(frame)
+        elif isinstance(frame, OutputDTMFUrgentFrame):
+            await self.write_dtmf(frame)
+        elif isinstance(frame, SystemFrame):
+            await self.push_frame(frame, direction)
+        elif direction == FrameDirection.UPSTREAM:
+            await self.push_frame(frame, direction)
+        else:
+            await self._handle_frame(frame)
+
+    async def _handle_frame(self, frame: Frame):
+        # 📄 docstring hidden (lines 398), see repo
+        if frame.transport_destination not in self._media_senders:
+            logger.warning(
+                f&quot;{self} destination [{frame.transport_destination}] not registered for frame {frame}&quot;
+            )
+            return
+
+        sender = self._media_senders[frame.transport_destination]
+
+        if isinstance(frame, InterruptionFrame):
+            await sender.handle_interruptions(frame)
+        elif isinstance(frame, OutputAudioRawFrame):
+            await sender.handle_audio_frame(frame)
+        elif isinstance(frame, (OutputImageRawFrame, SpriteFrame)):
+            await sender.handle_image_frame(frame)
+            if isinstance(frame, AssistantImageRawFrame):
+                # This will push it further, to be handled by the assistant
+                # aggregator, say
+                await sender.handle_sync_frame(frame)
+        elif isinstance(frame, MixerControlFrame):
+            await sender.handle_mixer_control_frame(frame)
+        elif isinstance(frame, TTSStoppedFrame):
+            await sender.handle_tts_stopped(frame)
+        elif frame.pts:
+            await sender.handle_timed_frame(frame)
+        else:
+            await sender.handle_sync_frame(frame)</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="4"><span class="ln">L371–374</span>Same trick: push StartFrame first, then start.</li><li data-idx="9" data-n="3"><span class="ln">L376–378</span>End: <code>stop()</code> (finish playing) then push on.</li><li data-idx="16" data-n="3"><span class="ln">L383–385</span>Interruption: forward, then let the sender drain queued audio.</li><li data-idx="19" data-n="2"><span class="ln">L386–387</span>Urgent messages are sent right away.</li><li data-idx="21" data-n="2"><span class="ln">L388–389</span>Urgent DTMF tones.</li><li data-idx="25" data-n="2"><span class="ln">L392–393</span>Upstream frames just pass.</li><li data-idx="28" data-n="1"><span class="ln">L395</span>Downstream data → media handling:</li><li data-idx="32" data-n="5"><span class="ln">L399–403</span>Each destination (e.g. multiple audio tracks) has its own MediaSender.</li><li data-idx="40" data-n="2"><span class="ln">L407–408</span>Route by type: interruptions…</li><li data-idx="42" data-n="2"><span class="ln">L409–410</span>…audio…</li><li data-idx="44" data-n="2"><span class="ln">L411–412</span>…images…</li><li data-idx="52" data-n="2"><span class="ln">L419–420</span>…end of a TTS utterance…</li><li data-idx="54" data-n="2"><span class="ln">L421–422</span>…timed frames (have a pts) go on the clock…</li><li data-idx="56" data-n="2"><span class="ln">L423–424</span>…anything else is kept in sync with the audio.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/transports/base_output.py</span> · <b>BaseOutputTransport.MediaSender.handle_audio_frame</b><span class="r">lines 644–668</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/base_output.py#L644-L668" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="644" class="">644</span><span data-l="645" class="skip">645-649</span><span data-l="650" class="">650</span><span data-l="651" class="">651</span><span data-l="652" class="">652</span><span data-l="653" class="">653</span><span data-l="654" class="">654</span><span data-l="655" class="">655</span><span data-l="656" class="">656</span><span data-l="657" class="">657</span><span data-l="658" class="">658</span><span data-l="659" class="">659</span><span data-l="660" class="">660</span><span data-l="661" class="">661</span><span data-l="662" class="">662</span><span data-l="663" class="">663</span><span data-l="664" class="">664</span><span data-l="665" class="">665</span><span data-l="666" class="">666</span><span data-l="667" class="">667</span><span data-l="668" class="">668</span></div><pre class="code"><code class="language-python">        async def handle_audio_frame(self, frame: OutputAudioRawFrame):
+            # 📄 docstring hidden (lines 645-649), see repo
+            if not self._params.audio_out_enabled:
+                return
+
+            # We might need to resample if incoming audio doesn&#x27;t match the
+            # transport sample rate.
+            resampled = frame.audio
+            if frame.sample_rate != self._sample_rate:
+                resampled = await self._resample(frame)
+
+            cls = type(frame)
+            self._audio_buffer_cls = cls
+            self._audio_buffer_channels = frame.num_channels
+            self._buffer_audio(resampled, uninterruptible=not frame.interruptible)
+            while self._buffered_audio_bytes &gt;= self._audio_chunk_size:
+                audio, uninterruptible = self._take_audio_chunk()
+                chunk = cls(audio, sample_rate=self._sample_rate, num_channels=frame.num_channels)
+                chunk.transport_destination = self._destination
+                chunk.interruptible = not uninterruptible
+                await self._audio_queue.put(chunk)</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="2"><span class="ln">L650–651</span>No audio out? Ignore.</li><li data-idx="8" data-n="2"><span class="ln">L656–657</span>Resample if the TTS rate ≠ transport rate.</li><li data-idx="14" data-n="1"><span class="ln">L662</span>Buffer the bytes (remembering which are uninterruptible).</li><li data-idx="15" data-n="6"><span class="ln">L663–668</span>Cut the buffer into fixed-size chunks and queue them for the audio task.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/transports/base_output.py</span> · <b>BaseOutputTransport.MediaSender.handle_interruptions</b><span class="r">lines 610–642</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/base_output.py#L610-L642" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="610" class="">610</span><span data-l="611" class="skip">611-615</span><span data-l="616" class="">616</span><span data-l="617" class="">617</span><span data-l="618" class="">618</span><span data-l="619" class="">619</span><span data-l="620" class="">620</span><span data-l="621" class="">621</span><span data-l="622" class="">622</span><span data-l="623" class="">623</span><span data-l="624" class="">624</span><span data-l="625" class="">625</span><span data-l="626" class="">626</span><span data-l="627" class="">627</span><span data-l="628" class="">628</span><span data-l="629" class="">629</span><span data-l="630" class="">630</span><span data-l="631" class="">631</span><span data-l="632" class="">632</span><span data-l="633" class="">633</span><span data-l="634" class="">634</span><span data-l="635" class="">635</span><span data-l="636" class="">636</span><span data-l="637" class="">637</span><span data-l="638" class="">638</span><span data-l="639" class="">639</span><span data-l="640" class="">640</span><span data-l="641" class="">641</span><span data-l="642" class="">642</span></div><pre class="code"><code class="language-python">        async def handle_interruptions(self, _: InterruptionFrame):
+            # 📄 docstring hidden (lines 611-615), see repo
+            # Keep the audio task running but drain all interruptible frames, so
+            # the frame being written and the pending uninterruptible ones are
+            # still delivered. With a mixer, cancelling the task would also stop
+            # mixer-only output during the restart, causing an audible gap in
+            # the background audio (made worse by telephony serializers that
+            # clear the playout buffer on interruptions).
+            self._audio_queue.reset()
+            # The same goes for the audio still waiting to fill a chunk.
+            self._audio_runs = deque((audio, flag) for audio, flag in self._audio_runs if flag)
+
+            # Likewise, keep the clock task running but drain its interruptible
+            # frames, and cancel it if it&#x27;s waiting to push one.
+            self._clock_queue.reset()
+            if self._clock_frame and self._clock_frame.interruptible:
+                await self._cancel_clock_task()
+
+            await self._cancel_video_task()
+
+            # Create tasks.
+            self._create_video_task()
+            self._create_clock_task()
+
+            # Let&#x27;s send a bot stopped speaking if we have to. The bot keeps
+            # speaking while there&#x27;s uninterruptible audio still to play (after
+            # the reset, everything left in the queue is uninterruptible).
+            if not (self._audio_runs or self._audio_queue.has_frame(OutputAudioRawFrame)):
+                await self._bot_stopped_speaking()</code></pre></div><div class="notes"><ol><li data-idx="8" data-n="1"><span class="ln">L622</span>⭐ Drop interruptible queued audio (keep uninterruptible).</li><li data-idx="10" data-n="1"><span class="ln">L624</span>Same for audio waiting to fill a chunk.</li><li data-idx="14" data-n="3"><span class="ln">L628–630</span>Drain timed frames too.</li><li data-idx="27" data-n="2"><span class="ln">L641–642</span>Nothing left to play → emit bot-stopped-speaking.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>local/audio.py: the simplest real transport (PyAudio)</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/transports/local/audio.py</span><span class="r">lines 46–118</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/local/audio.py#L46-L118" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="46" class="">46</span><span data-l="47" class="skip">47-51</span><span data-l="52" class="">52</span><span data-l="53" class="">53</span><span data-l="54" class="">54</span><span data-l="55" class="">55</span><span data-l="56" class="skip">56-61</span><span data-l="62" class="">62</span><span data-l="63" class="">63</span><span data-l="64" class="">64</span><span data-l="65" class="">65</span><span data-l="66" class="">66</span><span data-l="67" class="">67</span><span data-l="68" class="">68</span><span data-l="69" class="skip">69-73</span><span data-l="74" class="">74</span><span data-l="75" class="">75</span><span data-l="76" class="">76</span><span data-l="77" class="">77</span><span data-l="78" class="">78</span><span data-l="79" class="">79</span><span data-l="80" class="">80</span><span data-l="81" class="">81</span><span data-l="82" class="">82</span><span data-l="83" class="">83</span><span data-l="84" class="">84</span><span data-l="85" class="">85</span><span data-l="86" class="">86</span><span data-l="87" class="">87</span><span data-l="88" class="">88</span><span data-l="89" class="skip">89</span><span data-l="90" class="">90</span><span data-l="91" class="">91</span><span data-l="92" class="">92</span><span data-l="93" class="">93</span><span data-l="94" class="">94</span><span data-l="95" class="">95</span><span data-l="96" class="">96</span><span data-l="97" class="skip">97-101</span><span data-l="102" class="">102</span><span data-l="103" class="">103</span><span data-l="104" class="">104</span><span data-l="105" class="">105</span><span data-l="106" class="">106</span><span data-l="107" class="">107</span><span data-l="108" class="">108</span><span data-l="109" class="skip">109</span><span data-l="110" class="">110</span><span data-l="111" class="">111</span><span data-l="112" class="">112</span><span data-l="113" class="">113</span><span data-l="114" class="">114</span><span data-l="115" class="">115</span><span data-l="116" class="">116</span><span data-l="117" class="">117</span><span data-l="118" class="">118</span></div><pre class="code"><code class="language-python">class LocalAudioInputTransport(BaseInputTransport):
+    # 📄 docstring hidden (lines 47-51), see repo
+
+    _params: LocalAudioTransportParams
+
+    def __init__(self, py_audio: pyaudio.PyAudio, params: LocalAudioTransportParams):
+        # 📄 docstring hidden (lines 56-61), see repo
+        super().__init__(params)
+        self._py_audio = py_audio
+
+        self._in_stream = None
+        self._sample_rate = 0
+
+    async def setup(self, setup: FrameProcessorSetup):
+        # 📄 docstring hidden (lines 69-73), see repo
+        await super().setup(setup)
+
+        num_frames = int(self.sample_rate / 100) * 2  # 20ms of audio
+
+        self._in_stream = self._py_audio.open(
+            format=self._py_audio.get_format_from_width(2),
+            channels=self._params.audio_in_channels,
+            rate=self._sample_rate,
+            frames_per_buffer=num_frames,
+            stream_callback=self._audio_in_callback,
+            input=True,
+            input_device_index=self._params.input_device_index,
+        )
+
+    async def cleanup(self):
+        # 📄 docstring hidden (lines 89), see repo
+        await super().cleanup()
+        if self._in_stream:
+            self._in_stream.stop_stream()
+            self._in_stream.close()
+            self._in_stream = None
+
+    async def start(self, frame: StartFrame):
+        # 📄 docstring hidden (lines 97-101), see repo
+        await super().start(frame)
+
+        if self._in_stream:
+            self._in_stream.start_stream()
+            await self.set_transport_ready(frame)
+
+    def _audio_in_callback(self, in_data, frame_count, time_info, status):
+        # 📄 docstring hidden (lines 109), see repo
+        frame = InputAudioRawFrame(
+            audio=in_data,
+            sample_rate=self._sample_rate,
+            num_channels=self._params.audio_in_channels,
+        )
+
+        asyncio.run_coroutine_threadsafe(self.push_audio_frame(frame), self.get_event_loop())
+
+        return (None, pyaudio.paContinue)</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L46</span>Mic input.</li><li data-idx="17" data-n="1"><span class="ln">L76</span>Buffer = 20 ms of audio.</li><li data-idx="19" data-n="8"><span class="ln">L78–85</span>Open a PyAudio input stream with a callback.</li><li data-idx="37" data-n="6"><span class="ln">L96–105</span>Start the stream and mark the transport ready.</li><li data-idx="45" data-n="1"><span class="ln">L108</span>Runs on PyAudio's thread:</li><li data-idx="47" data-n="5"><span class="ln">L110–114</span>Wrap bytes into a frame…</li><li data-idx="53" data-n="1"><span class="ln">L116</span>…and hand it to the asyncio loop thread-safely.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/transports/local/audio.py</span><span class="r">lines 186–245</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/local/audio.py#L186-L245" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="186" class="">186</span><span data-l="187" class="skip">187-194</span><span data-l="195" class="">195</span><span data-l="196" class="">196</span><span data-l="197" class="">197</span><span data-l="198" class="">198</span><span data-l="199" class="">199</span><span data-l="200" class="">200</span><span data-l="201" class="">201</span><span data-l="202" class="">202</span><span data-l="203" class="">203</span><span data-l="204" class="skip">204-208</span><span data-l="209" class="">209</span><span data-l="210" class="">210</span><span data-l="211" class="skip">211-215</span><span data-l="216" class="">216</span><span data-l="217" class="">217</span><span data-l="218" class="">218</span><span data-l="219" class="">219</span><span data-l="220" class="">220</span><span data-l="221" class="">221</span><span data-l="222" class="">222</span><span data-l="223" class="">223</span><span data-l="224" class="">224</span><span data-l="225" class="">225</span><span data-l="226" class="">226</span><span data-l="227" class="">227</span><span data-l="228" class="skip">228-232</span><span data-l="233" class="">233</span><span data-l="234" class="">234</span><span data-l="235" class="">235</span><span data-l="236" class="">236</span><span data-l="237" class="">237</span><span data-l="238" class="skip">238-242</span><span data-l="243" class="">243</span><span data-l="244" class="">244</span><span data-l="245" class="">245</span></div><pre class="code"><code class="language-python">    async def write_audio_frame(self, frame: OutputAudioRawFrame) -&gt; bool:
+        # 📄 docstring hidden (lines 187-194), see repo
+        if self._out_stream:
+            await self.get_event_loop().run_in_executor(
+                self._executor, self._out_stream.write, frame.audio
+            )
+            return True
+        return False
+
+
+class LocalAudioTransport(BaseTransport):
+    # 📄 docstring hidden (lines 204-208), see repo
+
+    def __init__(self, params: LocalAudioTransportParams):
+        # 📄 docstring hidden (lines 211-215), see repo
+        super().__init__()
+        self._params = params
+        self._pyaudio = pyaudio.PyAudio()
+
+        self._input: LocalAudioInputTransport | None = None
+        self._output: LocalAudioOutputTransport | None = None
+
+    #
+    # BaseTransport
+    #
+
+    def input(self) -&gt; FrameProcessor:
+        # 📄 docstring hidden (lines 228-232), see repo
+        if not self._input:
+            self._input = LocalAudioInputTransport(self._pyaudio, self._params)
+        return self._input
+
+    def output(self) -&gt; FrameProcessor:
+        # 📄 docstring hidden (lines 238-242), see repo
+        if not self._output:
+            self._output = LocalAudioOutputTransport(self._pyaudio, self._params)
+        return self._output</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L186</span>The one method an output transport must implement for audio.</li><li data-idx="3" data-n="3"><span class="ln">L196–198</span>Blocking <code>stream.write</code> runs in a 1-thread executor so the event loop stays free.</li><li data-idx="10" data-n="1"><span class="ln">L203</span>The transport object you create.</li><li data-idx="17" data-n="1"><span class="ln">L218</span>One PyAudio instance shared by input and output.</li><li data-idx="26" data-n="4"><span class="ln">L227–234</span>Lazily create the input processor (same object every call).</li><li data-idx="32" data-n="4"><span class="ln">L237–244</span>Lazily create the output processor.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>Other transports (summary)</h2>
+<table><tr><th>Folder</th><th>Files</th><th>What</th></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/daily" target="_blank" rel="noopener">daily/</a></td><td>transport.py, utils.py</td><td>Daily WebRTC rooms (video/audio, PSTN/SIP via Daily).</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/smallwebrtc" target="_blank" rel="noopener">smallwebrtc/</a></td><td>connection.py, request_handler.py, transport.py</td><td>Lightweight peer-to-peer WebRTC; the dev runner's default <code>webrtc</code> transport (browser client at :7860).</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/websocket" target="_blank" rel="noopener">websocket/</a></td><td>client.py, fastapi.py, rtvi_client.py, server.py</td><td>WebSocket server/client + FastAPI WebSocket (telephony like Twilio via serializers).</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/livekit" target="_blank" rel="noopener">livekit/</a></td><td>transport.py, utils.py</td><td>LiveKit WebRTC rooms.</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/sip" target="_blank" rel="noopener">sip/</a></td><td>connection.py, transport.py</td><td>SIP calling.</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/vonage" target="_blank" rel="noopener">vonage/</a></td><td>client.py, utils.py, video_connector.py</td><td>Vonage.</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/whatsapp" target="_blank" rel="noopener">whatsapp/</a></td><td>api.py, client.py</td><td>WhatsApp calling.</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/moq" target="_blank" rel="noopener">moq/</a></td><td>transport.py</td><td>Media over QUIC.</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/heygen" target="_blank" rel="noopener">heygen/</a></td><td>transport.py</td><td>HeyGen avatar video.</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/tavus" target="_blank" rel="noopener">tavus/</a></td><td>transport.py</td><td>Tavus avatar video.</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/transports/lemonslice" target="_blank" rel="noopener">lemonslice/</a></td><td>api.py, transport.py</td><td>LemonSlice avatar video.</td></tr></table>
+<div class="call q"><span class="h">❓ Question this answers:</span>How does sound get in and out? Input transport → frames; output transport → chunks → device/network. Swap the transport, keep the rest of the pipeline.</div>
+
+<button class="donebtn" id="donebtn" data-id="transports">✅ Mark this page as read</button>
+<div class="navpn"><a href="08-frames-and-processors.html"><small>← Previous</small>📦 Frames + FrameProcessor</a><a class="n" href="10-services-stt-llm-tts.html"><small>Next →</small>🧠 Services: STT / LLM / TTS</a></div>
+<footer>Source: <a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f" target="_blank" rel="noopener">github.com/pipecat-ai/pipecat @ 33b076d79a874f56224bd90b13f656179452c99f</a> (committed 2026-12-04T10:03:46-03:00). Code excerpts © Daily, BSD 2-Clause License. Built offline; highlight.js bundled locally (BSD-3-Clause).</footer>
+</main></div><script src="assets/vendor/highlight.min.js"></script><script src="assets/app.js"></script></body></html>

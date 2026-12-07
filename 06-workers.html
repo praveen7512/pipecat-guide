@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>src/pipecat/workers/ · Pipecat Visual Guide</title>
+<link rel="stylesheet" href="assets/vendor/atom-one-dark.min.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><header class="top"><button class="burger" aria-label="menu">☰</button><a class="brand" href="index.html"><span>Pipecat</span> Visual Guide</a>
+<span class="prog" id="prog"></span><span class="sha" title="33b076d79a874f56224bd90b13f656179452c99f">pipecat-ai/pipecat @ 33b076d</span></header>
+<div class="layout"><nav class="side"><div class="grp">Start</div><a data-id="index" href="index.html" class=""><span class="num">🏠</span>Start here</a><div class="grp">Reading plan</div><a data-id="readme" href="01-readme.html" class=""><span class="num">1</span>README.md</a><a data-id="agents" href="02-agents-md.html" class=""><span class="num">2</span>AGENTS.md</a><a data-id="pipeline" href="03-pipeline.html" class=""><span class="num">3a</span>pipeline.py</a><a data-id="task" href="04-task-and-pipeline-worker.html" class=""><span class="num">3b</span>task.py → PipelineWorker</a><a data-id="runner" href="05-runner-and-worker-runner.html" class=""><span class="num">3c</span>runner.py → WorkerRunner</a><a data-id="workers" href="06-workers.html" class="cur"><span class="num">3d</span>src/pipecat/workers/</a><a data-id="examples" href="07-examples-getting-started.html" class=""><span class="num">4</span>examples/getting-started</a><a data-id="frames" href="08-frames-and-processors.html" class=""><span class="num">5</span>Frames + FrameProcessor</a><a data-id="transports" href="09-transports.html" class=""><span class="num">5b</span>Transports</a><a data-id="services" href="10-services-stt-llm-tts.html" class=""><span class="num">6a</span>Services: STT / LLM / TTS</a><a data-id="sarvam" href="11-sarvam-provider.html" class=""><span class="num">6b</span>Sarvam provider</a><div class="grp">Contribute</div><a data-id="contributing" href="12-contributing.html" class=""><span class="num">🤝</span>Contributing in depth</a><div class="grp">Extras</div><a data-id="videos" href="videos.html" class=""><span class="num">🎬</span>Animations &amp; videos</a></nav><main>
+<div class="crumb">Step 3d · for Praveen</div>
+<h1>👷 src/pipecat/workers/</h1>
+<div class="meta"><span class="pill">⏱ 15 min</span><span class="pill">📄 src/pipecat/workers/</span><span class="pill sha">commit 33b076d</span></div>
+<div class="toc" id="toc"></div>
+
+<div class="tldr"><b class="t">TL;DR, 30 SECONDS</b><ul><li>✅ Verified: <code>src/pipecat/workers/</code> <b>exists on main</b> at <code>{SHORT}</code>.</li><li>It contains: <code>base_worker.py</code>, <code>runner.py</code>, <code>base_ui_worker.py</code>, and folders <code>llm/</code>, <code>ui/</code>, <code>proxy/</code>.</li><li>A <b>worker</b> replaces the old "pipeline task" as the top-level runnable unit. <code>PipelineWorker</code> (in pipeline/worker.py) is the BaseWorker for one pipeline.</li><li>Workers talk over a shared <b>bus</b> (handoff, jobs/RPC, frame bridging). For a single bot you only need PipelineWorker + WorkerRunner.</li></ul></div>
+<h2>What's in the folder</h2>
+<table><tr><th>Path</th><th>Main class</th><th>Role</th></tr>
+<tr><td><code>workers/base_worker.py</code> (1622 lines)</td><td><code>BaseWorker</code>, <code>WorkerParams</code>, <code>WorkerActivationArgs</code></td><td>Abstract base: bus, registry, activation, end/cancel, jobs</td></tr>
+<tr><td><code>workers/runner.py</code></td><td><code>WorkerRunner</code></td><td>Runs workers (see previous page)</td></tr>
+<tr><td><code>workers/llm/llm_worker.py</code></td><td><code>LLMWorker(PipelineWorker)</code></td><td>LLM pipeline + auto-registered <code>@tool</code> methods</td></tr>
+<tr><td><code>workers/llm/llm_context_worker.py</code></td><td><code>LLMContextWorker(LLMWorker)</code></td><td>Owns an LLMContext; pipeline is <code>[user_aggregator, llm, assistant_aggregator]</code></td></tr>
+<tr><td><code>workers/llm/backend_llm_worker.py</code></td><td><code>BackendLLMWorker</code></td><td>Slow "backend" model that runs tools for a fast voice model</td></tr>
+<tr><td><code>workers/llm/tool_decorator.py</code></td><td><code>@tool</code></td><td>Mark LLM tools</td></tr>
+<tr><td><code>workers/ui/</code>, <code>base_ui_worker.py</code></td><td><code>UIWorker</code>, <code>BaseUIWorker</code></td><td>Voice controls a web page</td></tr>
+<tr><td><code>workers/proxy/websocket/</code></td><td><code>WebSocketProxyClient/Server</code></td><td>Workers across machines over WebSocket</td></tr></table>
+<h2>Old vs new: what workers replace</h2>
+<table><tr><th>Before (deprecated 1.3.0, removed 2.0.0)</th><th>Now</th></tr>
+<tr><td><code>from pipecat.pipeline.task import PipelineTask</code></td><td><code>from pipecat.pipeline.worker import PipelineWorker</code></td></tr>
+<tr><td><code>PipelineTaskParams</code></td><td><code>WorkerParams</code> (workers/base_worker.py)</td></tr>
+<tr><td><code>PipelineRunner().run(task)</code></td><td><code>runner = WorkerRunner(); await runner.add_workers(worker); await runner.run()</code></td></tr>
+<tr><td><code>processor.pipeline_task</code></td><td><code>processor.pipeline_worker</code></td></tr>
+<tr><td>"task" = the pipeline runner thing</td><td>"task" = only asyncio tasks; cross-worker RPC = "jobs"</td></tr></table>
+<div class="anim" id="anim-workers-bus"><div class="ah"><b>🎞️ workers/: many workers talking over one bus</b><span class="badge">in-page animation</span><a class="vid" href="videos/workers-bus.mp4" target="_blank">🎬 MP4 version</a></div><div class="stage"></div><div class="cap"></div><div class="ctl"><button class="play">▶ Play</button><button class="prev">◀ Prev</button><button class="next">Next ▶</button><button class="restart">↺ Restart</button><div class="bar"><i></i></div><label style="font-size:13px">speed <select class="speed"><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select></label></div><script type="application/json">{"id": "workers-bus", "title": "workers/: many workers talking over one bus", "w": 1000, "h": 360, "stepMs": 3000, "nodes": [{"id": "r", "label": "WorkerRunner", "x": 120, "y": 180, "w": 150, "color": "#2f9e44"}, {"id": "bus", "label": "WorkerBus", "sub": "pub/sub", "x": 500, "y": 180, "w": 520, "h": 46, "color": "#862e9c"}, {"id": "reg", "label": "WorkerRegistry", "x": 120, "y": 300, "w": 150, "color": "#5f3dc4"}, {"id": "a", "label": "voice (PipelineWorker)", "sub": "bridged=\u2026", "x": 330, "y": 60, "w": 200, "color": "#7048e8"}, {"id": "b", "label": "agent (LLMWorker)", "sub": "@tool", "x": 600, "y": 60, "w": 190, "color": "#4263eb"}, {"id": "c", "label": "helper (BaseWorker)", "sub": "@job handler", "x": 470, "y": 300, "w": 190, "color": "#2f9e44"}, {"id": "d", "label": "UIWorker", "sub": "web page", "x": 760, "y": 300, "w": 150, "color": "#0c8599"}], "edges": [["a", "bus"], ["b", "bus"], ["c", "bus"], ["d", "bus"], ["r", "bus"], ["r", "reg"]], "steps": [{"caption": "Every worker is <b>attached</b> to the same bus by the runner (<code>add_workers</code> \u2192 <code>attach</code> \u2192 <code>bus.subscribe</code>).", "active": ["a", "b", "c", "d", "bus"]}, {"caption": "<code>BaseWorker.start()</code> \u2192 <code>_register_ready()</code>: the registry now knows the worker is ready; watchers get <code>on_worker_ready</code>.", "active": ["reg"], "moves": [{"from": "c", "to": "bus", "label": "ready", "color": "#ffd43b", "dur": 0.5}, {"from": "r", "to": "reg", "label": "registered", "color": "#ffd43b", "d": 0.5, "dur": 0.5}]}, {"caption": "A <b>bridged</b> PipelineWorker tees frames onto the bus through its edge processors (<code>BusFrameMessage</code>), so another worker can receive them.", "active": ["a"], "moves": [{"from": "a", "to": "bus", "label": "BusFrameMessage", "color": "#a5d8ff", "dur": 0.5}, {"from": "bus", "to": "b", "label": "frames", "color": "#a5d8ff", "d": 0.5, "dur": 0.5}]}, {"caption": "Handoff: <code>activate_worker(\"agent\", deactivate_self=True)</code>. A PipelineWorker first drains its pipeline, then the target's <code>on_activated(args)</code> runs.", "active": ["a", "b"], "set": {"a": "deactivated", "b": "active"}, "moves": [{"from": "a", "to": "b", "label": "activate", "color": "#d0bfff"}]}, {"caption": "Jobs (RPC): <code>async with self.job(\"helper\", ...)</code> sends a request; the helper's <code>@job</code> handler runs and answers with a <code>JobStatus</code>.", "active": ["b", "c"], "moves": [{"from": "b", "to": "c", "label": "job request", "color": "#ffc9c9", "dur": 0.5}, {"from": "c", "to": "b", "label": "job response", "color": "#b2f2bb", "d": 0.5, "dur": 0.5}]}, {"caption": "<code>worker.end()</code> on a BaseWorker sends <code>BusEndMessage</code>; the runner ends every root worker. <code>cancel()</code> sends <code>BusCancelMessage</code>.", "active": ["r"], "moves": [{"from": "b", "to": "r", "label": "BusEndMessage", "color": "#dee2e6"}]}]}</script></div>
+<h2>BaseWorker, block by block</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/workers/base_worker.py</span> · <b>WorkerParams</b><span class="r">lines 72–80</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/workers/base_worker.py#L72-L80" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="72" class="">72</span><span data-l="73" class="">73</span><span data-l="74" class="">74</span><span data-l="75" class="">75</span><span data-l="76" class="">76</span><span data-l="77" class="">77</span><span data-l="78" class="">78</span><span data-l="79" class="">79</span><span data-l="80" class="">80</span></div><pre class="code"><code class="language-python">@dataclass
+class WorkerParams:
+    &quot;&quot;&quot;Configuration parameters for worker execution.
+
+    Parameters:
+        task_manager: Task manager for handling asyncio tasks.
+    &quot;&quot;&quot;
+
+    task_manager: BaseTaskManager</code></pre></div><div class="notes"><ol><li data-idx="8" data-n="1"><span class="ln">L80</span>The only field: the shared task manager the runner passes in.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/workers/base_worker.py</span><span class="r">lines 119–174</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/workers/base_worker.py#L119-L174" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="119" class="">119</span><span data-l="120" class="">120</span><span data-l="121" class="">121</span><span data-l="122" class="">122</span><span data-l="123" class="">123</span><span data-l="124" class="">124</span><span data-l="125" class="">125</span><span data-l="126" class="">126</span><span data-l="127" class="">127</span><span data-l="128" class="">128</span><span data-l="129" class="">129</span><span data-l="130" class="">130</span><span data-l="131" class="">131</span><span data-l="132" class="">132</span><span data-l="133" class="">133</span><span data-l="134" class="">134</span><span data-l="135" class="">135</span><span data-l="136" class="">136</span><span data-l="137" class="">137</span><span data-l="138" class="">138</span><span data-l="139" class="">139</span><span data-l="140" class="">140</span><span data-l="141" class="">141</span><span data-l="142" class="">142</span><span data-l="143" class="">143</span><span data-l="144" class="">144</span><span data-l="145" class="">145</span><span data-l="146" class="">146</span><span data-l="147" class="">147</span><span data-l="148" class="">148</span><span data-l="149" class="">149</span><span data-l="150" class="">150</span><span data-l="151" class="">151</span><span data-l="152" class="">152</span><span data-l="153" class="">153</span><span data-l="154" class="">154</span><span data-l="155" class="">155</span><span data-l="156" class="">156</span><span data-l="157" class="">157</span><span data-l="158" class="">158</span><span data-l="159" class="">159</span><span data-l="160" class="">160</span><span data-l="161" class="">161</span><span data-l="162" class="">162</span><span data-l="163" class="">163</span><span data-l="164" class="">164</span><span data-l="165" class="">165</span><span data-l="166" class="">166</span><span data-l="167" class="">167</span><span data-l="168" class="">168</span><span data-l="169" class="">169</span><span data-l="170" class="">170</span><span data-l="171" class="">171</span><span data-l="172" class="">172</span><span data-l="173" class="">173</span><span data-l="174" class="">174</span></div><pre class="code"><code class="language-python">class BaseWorker(BaseObject, BusSubscriber):
+    &quot;&quot;&quot;Abstract base for workers in framework.
+
+    A worker connects to a `WorkerBus`, registers itself in the shared
+    registry, accepts activation/deactivation, and exchanges job
+    requests/responses with other workers. Concrete subclasses
+    (e.g. `PipelineWorker`) provide the runtime that actually drives
+    the worker&#x27;s work.
+
+    Overridable lifecycle methods (always call ``super()``):
+
+    - ``on_activated(args)``: Called when this worker is activated.
+    - ``on_deactivated()``: Called when this worker is deactivated.
+    - ``on_worker_ready(data)``: Called when another worker is ready
+      to receive messages. For local root workers, fires automatically.
+      For children, fires only on the parent. For remote workers, fires
+      only for workers watched via ``watch_workers()``.
+    - ``on_job_request(message)``: Called when a job request is received.
+    - ``on_job_response(message)``: Called when a worker sends a response.
+    - ``on_job_update(message)``: Called when a worker sends a progress
+      update.
+    - ``on_job_update_requested(message)``: Called when the requester asks
+      for a progress update.
+    - ``on_job_completed(result)``: Called when all workers in a job group
+      have responded.
+    - ``on_job_error(message)``: Called when a worker errors and the group
+      is cancelled (``cancel_on_error``).
+    - ``on_job_stream_start(message)``: Called when a worker begins
+      streaming.
+    - ``on_job_stream_data(message)``: Called for each streaming chunk from
+      a worker.
+    - ``on_job_stream_end(message)``: Called when a worker finishes
+      streaming.
+    - ``on_job_cancelled(message)``: Called when this worker&#x27;s job is
+      cancelled by the requester.
+    - ``on_bus_message(message)``: Called for bus messages after default
+      lifecycle handling.
+
+    Event handlers available:
+
+    - on_activated: Worker was activated.
+    - on_deactivated: Worker was deactivated.
+    - on_worker_ready: Another worker is ready.
+    - on_worker_failed: A child worker reported an error.
+    - on_job_request: Received a job request.
+    - on_job_response: A worker sent a response.
+    - on_job_update: A worker sent a progress update.
+    - on_job_update_requested: Requester asked for a progress update.
+    - on_job_completed: All workers in a job group responded.
+    - on_job_error: A worker errored and the group was cancelled.
+    - on_job_stream_start: A worker started streaming.
+    - on_job_stream_data: A worker sent a streaming chunk.
+    - on_job_stream_end: A worker finished streaming.
+    - on_job_cancelled: This worker&#x27;s job was cancelled.
+    - on_bus_message: A bus message was received.
+    &quot;&quot;&quot;</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L119</span>Base of all workers.</li><li data-idx="3" data-n="5"><span class="ln">L122–126</span>What it does: bus, registry, activation, jobs. Subclasses provide the actual runtime.</li><li data-idx="9" data-n="27"><span class="ln">L128–154</span>Hooks you override (always call <code>super()</code>): activation, worker ready, the job lifecycle, bus messages.</li><li data-idx="38" data-n="17"><span class="ln">L157–173</span>Same things as events, if you prefer <code>@worker.event_handler(...)</code>.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/workers/base_worker.py</span><span class="r">lines 357–461</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/workers/base_worker.py#L357-L461" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="357" class="">357</span><span data-l="358" class="">358</span><span data-l="359" class="">359</span><span data-l="360" class="">360</span><span data-l="361" class="">361</span><span data-l="362" class="">362</span><span data-l="363" class="">363</span><span data-l="364" class="skip">364-377</span><span data-l="378" class="">378</span><span data-l="379" class="">379</span><span data-l="380" class="">380</span><span data-l="381" class="">381</span><span data-l="382" class="">382</span><span data-l="383" class="">383</span><span data-l="384" class="skip">384-388</span><span data-l="389" class="">389</span><span data-l="390" class="">390</span><span data-l="391" class="">391</span><span data-l="392" class="">392</span><span data-l="393" class="skip">393-403</span><span data-l="404" class="">404</span><span data-l="405" class="">405</span><span data-l="406" class="">406</span><span data-l="407" class="">407</span><span data-l="408" class="">408</span><span data-l="409" class="">409</span><span data-l="410" class="">410</span><span data-l="411" class="">411</span><span data-l="412" class="">412</span><span data-l="413" class="">413</span><span data-l="414" class="">414</span><span data-l="415" class="">415</span><span data-l="416" class="skip">416</span><span data-l="417" class="">417</span><span data-l="418" class="">418</span><span data-l="419" class="">419</span><span data-l="420" class="">420</span><span data-l="421" class="">421</span><span data-l="422" class="">422</span><span data-l="423" class="skip">423-429</span><span data-l="430" class="">430</span><span data-l="431" class="">431</span><span data-l="432" class="">432</span><span data-l="433" class="">433</span><span data-l="434" class="">434</span><span data-l="435" class="">435</span><span data-l="436" class="">436</span><span data-l="437" class="">437</span><span data-l="438" class="">438</span><span data-l="439" class="">439</span><span data-l="440" class="">440</span><span data-l="441" class="">441</span><span data-l="442" class="">442</span><span data-l="443" class="skip">443-447</span><span data-l="448" class="">448</span><span data-l="449" class="">449</span><span data-l="450" class="">450</span><span data-l="451" class="skip">451-456</span><span data-l="457" class="">457</span><span data-l="458" class="">458</span><span data-l="459" class="">459</span><span data-l="460" class="skip">460</span><span data-l="461" class="">461</span></div><pre class="code"><code class="language-python">    async def attach(
+        self,
+        *,
+        registry: WorkerRegistry,
+        bus: WorkerBus,
+        worker_runner: &quot;WorkerRunner&quot;,
+    ) -&gt; None:
+        # 📄 docstring hidden (lines 364-377), see repo
+        self._registry = registry
+        self._bus = bus
+        self._worker_runner = worker_runner
+        await self._bus.subscribe(self)
+
+    async def cleanup(self) -&gt; None:
+        # 📄 docstring hidden (lines 384-388), see repo
+        await super().cleanup()
+        await self.stop()
+
+    async def run(self, params: WorkerParams) -&gt; None:
+        # 📄 docstring hidden (lines 393-403), see repo
+        await super().setup(self._task_manager or params.task_manager)
+
+        await self.start()
+        try:
+            await self._finished_event.wait()
+        except asyncio.CancelledError:
+            pass
+        finally:
+            await self.stop()
+            self._print_dangling_tasks()
+
+    async def start(self) -&gt; None:
+        # 📄 docstring hidden (lines 416), see repo
+        self._started_at = time.time()
+        await self._register_ready()
+        await self._maybe_activate()
+        await self._watch_decorated_workers()
+
+    async def stop(self) -&gt; None:
+        # 📄 docstring hidden (lines 423-429), see repo
+        for job_id in list(self._job_groups.keys()):
+            await self.cancel_job_group(job_id, reason=f&quot;worker &#x27;{self}&#x27; stopped&quot;)
+        for job_id in list(self._active_jobs.keys()):
+            await self.send_job_response(job_id, status=JobStatus.CANCELLED)
+
+        # Cancel every handler still running, including any that may have
+        # already responded (so are no longer in ``_active_jobs``) but live on
+        # for some reason.
+        for task in list(self._job_handler_tasks.values()):
+            await self.cancel_task(task)
+        self._finished_event.set()
+
+    async def end(self, *, reason: str | None = None) -&gt; None:
+        # 📄 docstring hidden (lines 443-447), see repo
+        await self.send_bus_message(BusEndMessage(source=self.name, reason=reason))
+
+    async def cancel(self, *, reason: str | None = None) -&gt; None:
+        # 📄 docstring hidden (lines 451-456), see repo
+        await self.send_bus_message(BusCancelMessage(source=self.name, reason=reason))
+
+    async def wait(self) -&gt; None:
+        # 📄 docstring hidden (lines 460), see repo
+        await self._finished_event.wait()</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L357</span>Called by the runner's <code>add_workers</code>.</li><li data-idx="11" data-n="1"><span class="ln">L381</span>Subscribe early so no message is missed.</li><li data-idx="13" data-n="3"><span class="ln">L383–389</span>Cleanup = base cleanup + <code>stop()</code>.</li><li data-idx="18" data-n="1"><span class="ln">L392</span>Default run for <b>bus-only</b> workers (no pipeline). PipelineWorker overrides it.</li><li data-idx="22" data-n="1"><span class="ln">L406</span>Mark started…</li><li data-idx="24" data-n="1"><span class="ln">L408</span>…then wait until stopped.</li><li data-idx="31" data-n="5"><span class="ln">L415–419</span>start = timestamp, register as ready, maybe activate, watch decorated workers.</li><li data-idx="38" data-n="1"><span class="ln">L422</span>stop = cancel job groups, answer active jobs with CANCELLED, cancel handlers, signal finished.</li><li data-idx="52" data-n="1"><span class="ln">L442</span>Graceful end of the <b>session</b> → <code>BusEndMessage</code>.</li><li data-idx="56" data-n="1"><span class="ln">L450</span>Immediate → <code>BusCancelMessage</code>.</li><li data-idx="60" data-n="1"><span class="ln">L459</span>Await completion.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>Specialized workers (peek)</h2>
+<div class="cb"><div class="cbt">LLMWorker (class docstring)</div><div class="cbh"><span class="f">src/pipecat/workers/llm/llm_worker.py</span><span class="r">lines 66–81</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/workers/llm/llm_worker.py#L66-L81" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="66" class="">66</span><span data-l="67" class="">67</span><span data-l="68" class="">68</span><span data-l="69" class="">69</span><span data-l="70" class="">70</span><span data-l="71" class="">71</span><span data-l="72" class="">72</span><span data-l="73" class="">73</span><span data-l="74" class="">74</span><span data-l="75" class="">75</span><span data-l="76" class="">76</span><span data-l="77" class="">77</span><span data-l="78" class="">78</span><span data-l="79" class="">79</span><span data-l="80" class="">80</span><span data-l="81" class="">81</span></div><pre class="code"><code class="language-python">class LLMWorker(PipelineWorker):
+    &quot;&quot;&quot;Worker with an LLM pipeline and automatic tool registration.
+
+    Methods decorated with ``@tool`` are registered as direct functions
+    on the LLM and tracked so that frames queued during tool execution
+    can be deferred until all tools complete.
+
+    Example::
+
+        class MyTask(LLMWorker):
+            @tool
+            async def my_function(self, params, arg: str):
+                ...
+
+        worker = MyTask(&quot;worker&quot;, bus=bus, llm=OpenAILLMService(api_key=&quot;...&quot;))
+    &quot;&quot;&quot;</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L66</span>An LLMWorker <b>is a</b> PipelineWorker.</li><li data-idx="3" data-n="3"><span class="ln">L69–71</span><code>@tool</code> methods become LLM functions automatically; frames queued during tool calls wait until tools finish.</li><li data-idx="9" data-n="5"><span class="ln">L75–79</span>Usage sketch from the docstring.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="call tip"><span class="h">✅ Where to see it run:</span><a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f/examples/multi-worker" target="_blank" rel="noopener">examples/multi-worker/</a>: local-handoff, distributed-handoff, parallel-debate, llm-with-backend, remote-proxy-assistant, ui-worker, and more. Read these <b>after</b> you're comfortable with a single pipeline.</div>
+<div class="call hing"><span class="h">🗣️ Samjho:</span>Ek bot = ek PipelineWorker. Multi-agent = kai workers + ek bus. Abhi ke liye bas pehla wala kaafi hai.</div>
+
+<button class="donebtn" id="donebtn" data-id="workers">✅ Mark this page as read</button>
+<div class="navpn"><a href="05-runner-and-worker-runner.html"><small>← Previous</small>🏃 runner.py → WorkerRunner</a><a class="n" href="07-examples-getting-started.html"><small>Next →</small>🧪 examples/getting-started</a></div>
+<footer>Source: <a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f" target="_blank" rel="noopener">github.com/pipecat-ai/pipecat @ 33b076d79a874f56224bd90b13f656179452c99f</a> (committed 2026-12-04T10:03:46-03:00). Code excerpts © Daily, BSD 2-Clause License. Built offline; highlight.js bundled locally (BSD-3-Clause).</footer>
+</main></div><script src="assets/vendor/highlight.min.js"></script><script src="assets/app.js"></script></body></html>

@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sarvam provider · Pipecat Visual Guide</title>
+<link rel="stylesheet" href="assets/vendor/atom-one-dark.min.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><header class="top"><button class="burger" aria-label="menu">☰</button><a class="brand" href="index.html"><span>Pipecat</span> Visual Guide</a>
+<span class="prog" id="prog"></span><span class="sha" title="33b076d79a874f56224bd90b13f656179452c99f">pipecat-ai/pipecat @ 33b076d</span></header>
+<div class="layout"><nav class="side"><div class="grp">Start</div><a data-id="index" href="index.html" class=""><span class="num">🏠</span>Start here</a><div class="grp">Reading plan</div><a data-id="readme" href="01-readme.html" class=""><span class="num">1</span>README.md</a><a data-id="agents" href="02-agents-md.html" class=""><span class="num">2</span>AGENTS.md</a><a data-id="pipeline" href="03-pipeline.html" class=""><span class="num">3a</span>pipeline.py</a><a data-id="task" href="04-task-and-pipeline-worker.html" class=""><span class="num">3b</span>task.py → PipelineWorker</a><a data-id="runner" href="05-runner-and-worker-runner.html" class=""><span class="num">3c</span>runner.py → WorkerRunner</a><a data-id="workers" href="06-workers.html" class=""><span class="num">3d</span>src/pipecat/workers/</a><a data-id="examples" href="07-examples-getting-started.html" class=""><span class="num">4</span>examples/getting-started</a><a data-id="frames" href="08-frames-and-processors.html" class=""><span class="num">5</span>Frames + FrameProcessor</a><a data-id="transports" href="09-transports.html" class=""><span class="num">5b</span>Transports</a><a data-id="services" href="10-services-stt-llm-tts.html" class=""><span class="num">6a</span>Services: STT / LLM / TTS</a><a data-id="sarvam" href="11-sarvam-provider.html" class="cur"><span class="num">6b</span>Sarvam provider</a><div class="grp">Contribute</div><a data-id="contributing" href="12-contributing.html" class=""><span class="num">🤝</span>Contributing in depth</a><div class="grp">Extras</div><a data-id="videos" href="videos.html" class=""><span class="num">🎬</span>Animations &amp; videos</a></nav><main>
+<div class="crumb">Step 6b · for Praveen</div>
+<h1>🇮🇳 Sarvam provider</h1>
+<div class="meta"><span class="pill">⏱ 20 min</span><span class="pill">📄 src/pipecat/services/sarvam/</span><span class="pill sha">commit 33b076d</span></div>
+<div class="toc" id="toc"></div>
+
+<div class="tldr"><b class="t">TL;DR, 30 SECONDS</b><ul><li>Sarvam (Indian languages) is a good provider to study: it has <b>LLM, STT and TTS</b> in one folder.</li><li>Files: <code>llm.py</code> (370 lines), <code>stt.py</code> (2099), <code>tts.py</code> (1277), <code>_sdk.py</code> (16). Tests: <code>tests/test_sarvam_llm.py</code>, <code>test_sarvam_stt.py</code>, <code>test_sarvam_tts.py</code>.</li><li>LLM = an <b>OpenAI-compatible</b> subclass. STT has 3 classes (WebSocket, Realtime, HTTP). TTS has 2 (HTTP and WebSocket).</li><li>Pattern to notice: each class only fills in the base-class contract (<code>run_stt</code>, <code>run_tts</code>, request params).</li></ul></div>
+<h2>The classes at a glance</h2>
+<table><tr><th>Class</th><th>Extends</th><th>How it talks to Sarvam</th></tr>
+<tr><td><code>SarvamLLMService</code></td><td><code>OpenAILLMService</code></td><td>OpenAI-compatible chat API at <code>https://api.sarvam.ai/v2</code> (v1 for <code>sarvam-105b-conversations</code>)</td></tr>
+<tr><td><code>SarvamSTTService</code></td><td><code>STTService</code></td><td>WebSocket streaming (Sarvam SDK socket client)</td></tr>
+<tr><td><code>SarvamRealtimeSTTService</code></td><td><code>WebsocketSTTService</code></td><td><code>wss://api.sarvam.ai/speech-to-text-realtime/ws</code></td></tr>
+<tr><td><code>SarvamHttpSTTService</code></td><td><code>SegmentedSTTService</code></td><td>HTTP, one request per speech segment</td></tr>
+<tr><td><code>SarvamHttpTTSService</code></td><td><code>TTSService</code></td><td>HTTP <code>POST {base_url}/text-to-speech</code></td></tr>
+<tr><td><code>SarvamTTSService</code></td><td><code>InterruptibleTTSService</code></td><td>WebSocket <code>wss://api.sarvam.ai/text-to-speech/ws</code></td></tr></table>
+<h2>_sdk.py: identification headers</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/sarvam/_sdk.py</span> · <b>sdk_headers</b><span class="r">lines 12–16</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/sarvam/_sdk.py#L12-L16" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="12" class="">12</span><span data-l="13" class="skip">13</span><span data-l="14" class="">14</span><span data-l="15" class="">15</span><span data-l="16" class="">16</span></div><pre class="code"><code class="language-python">def sdk_headers() -&gt; dict[str, str]:
+    # 📄 docstring hidden (lines 13), see repo
+    return {
+        &quot;User-Agent&quot;: f&quot;Pipecat/{pipecat_version()} Python/{platform.python_version()}&quot;,
+    }</code></pre></div><div class="notes"><ol><li data-idx="3" data-n="1"><span class="ln">L15</span>Every request says <code>Pipecat/&lt;version&gt; Python/&lt;version&gt;</code>.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>llm.py: SarvamLLMService</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/sarvam/llm.py</span> · <b>SarvamLLMSettings</b><span class="r">lines 24–44</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/sarvam/llm.py#L24-L44" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="24" class="">24</span><span data-l="25" class="">25</span><span data-l="26" class="skip">26-39</span><span data-l="40" class="">40</span><span data-l="41" class="">41</span><span data-l="42" class="">42</span><span data-l="43" class="">43</span><span data-l="44" class="">44</span></div><pre class="code"><code class="language-python">@dataclass
+class SarvamLLMSettings(OpenAILLMSettings):
+    # 📄 docstring hidden (lines 26-39), see repo
+
+    wiki_grounding: bool | None | NotGiven = field(default_factory=lambda: NOT_GIVEN)
+    reasoning_effort: Literal[&quot;none&quot;, &quot;low&quot;, &quot;medium&quot;, &quot;high&quot;, &quot;max&quot;] | None | NotGiven = field(
+        default_factory=lambda: NOT_GIVEN
+    )</code></pre></div><div class="notes"><ol><li data-idx="1" data-n="1"><span class="ln">L25</span>Extends OpenAI settings with Sarvam-only fields:</li><li data-idx="4" data-n="1"><span class="ln">L41</span>Wikipedia grounding.</li><li data-idx="5" data-n="3"><span class="ln">L42–44</span>Reasoning level.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/sarvam/llm.py</span><span class="r">lines 59–161</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/sarvam/llm.py#L59-L161" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="59" class="">59</span><span data-l="60" class="skip">60-64</span><span data-l="65" class="">65</span><span data-l="66" class="">66</span><span data-l="67" class="">67</span><span data-l="68" class="">68</span><span data-l="69" class="">69</span><span data-l="70" class="">70</span><span data-l="71" class="">71</span><span data-l="72" class="">72</span><span data-l="73" class="">73</span><span data-l="74" class="">74</span><span data-l="75" class="">75</span><span data-l="76" class="">76</span><span data-l="77" class="">77</span><span data-l="78" class="">78</span><span data-l="79" class="">79</span><span data-l="80" class="">80</span><span data-l="81" class="">81</span><span data-l="82" class="">82</span><span data-l="83" class="">83</span><span data-l="84" class="">84</span><span data-l="85" class="">85</span><span data-l="86" class="">86</span><span data-l="87" class="">87</span><span data-l="88" class="">88</span><span data-l="89" class="">89</span><span data-l="90" class="">90</span><span data-l="91" class="">91</span><span data-l="92" class="skip">92-102</span><span data-l="103" class="">103</span><span data-l="104" class="">104</span><span data-l="105" class="">105</span><span data-l="106" class="">106</span><span data-l="107" class="">107</span><span data-l="108" class="">108</span><span data-l="109" class="">109</span><span data-l="110" class="">110</span><span data-l="111" class="">111</span><span data-l="112" class="">112</span><span data-l="113" class="">113</span><span data-l="114" class="">114</span><span data-l="115" class="">115</span><span data-l="116" class="">116</span><span data-l="117" class="">117</span><span data-l="118" class="">118</span><span data-l="119" class="">119</span><span data-l="120" class="">120</span><span data-l="121" class="">121</span><span data-l="122" class="">122</span><span data-l="123" class="">123</span><span data-l="124" class="">124</span><span data-l="125" class="">125</span><span data-l="126" class="">126</span><span data-l="127" class="">127</span><span data-l="128" class="">128</span><span data-l="129" class="">129</span><span data-l="130" class="">130</span><span data-l="131" class="">131</span><span data-l="132" class="">132</span><span data-l="133" class="">133</span><span data-l="134" class="">134</span><span data-l="135" class="">135</span><span data-l="136" class="">136</span><span data-l="137" class="">137</span><span data-l="138" class="">138</span><span data-l="139" class="">139</span><span data-l="140" class="">140</span><span data-l="141" class="">141</span><span data-l="142" class="">142</span><span data-l="143" class="skip">143-146</span><span data-l="147" class="">147</span><span data-l="148" class="">148</span><span data-l="149" class="">149</span><span data-l="150" class="">150</span><span data-l="151" class="">151</span><span data-l="152" class="">152</span><span data-l="153" class="">153</span><span data-l="154" class="">154</span><span data-l="155" class="">155</span><span data-l="156" class="">156</span><span data-l="157" class="">157</span><span data-l="158" class="">158</span><span data-l="159" class="">159</span><span data-l="160" class="">160</span><span data-l="161" class="">161</span></div><pre class="code"><code class="language-python">class SarvamLLMService(OpenAILLMService):
+    # 📄 docstring hidden (lines 60-64), see repo
+
+    # Sarvam doesn&#x27;t support the &quot;developer&quot; message role.
+    # This value is used by BaseOpenAILLMService when calling the adapter.
+    supports_developer_role = False
+
+    _SUPPORTED_MODELS = frozenset(
+        {&quot;deepseekv4.1-flash&quot;, &quot;gemma4&quot;, &quot;glm5.3&quot;, &quot;sarvam-105b&quot;, &quot;sarvam-105b-conversations&quot;}
+    )
+    _VISION_MODELS = frozenset({&quot;gemma4&quot;})
+    _REASONING_MODELS = frozenset({&quot;deepseekv4.1-flash&quot;, &quot;gemma4&quot;, &quot;glm5.3&quot;, &quot;sarvam-105b&quot;})
+    _WIKI_GROUNDING_MODELS = frozenset({&quot;gemma4&quot;, &quot;sarvam-105b&quot;})
+    _V1_MODELS = frozenset({&quot;sarvam-105b-conversations&quot;})
+    Settings = SarvamLLMSettings
+    _settings: Settings
+    _requires_api_key = True
+
+    _DEFAULT_BASE_URL = &quot;https://api.sarvam.ai&quot;
+
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        base_url: str | None = None,
+        settings: Settings | None = None,
+        default_headers: Mapping[str, str] | None = None,
+        **kwargs,
+    ):
+        # 📄 docstring hidden (lines 92-102), see repo
+        # Initialize only Sarvam-specific defaults; inherited defaults are
+        # provided by the OpenAI base service initialization.
+        default_settings = self.Settings(
+            model=&quot;sarvam-105b&quot;,
+            wiki_grounding=None,
+            reasoning_effort=None,
+        )
+
+        # Apply settings delta (canonical API, always wins)
+        if settings is not None:
+            default_settings.apply_update(settings)
+
+        model = default_settings.model
+        if not isinstance(model, str):
+            raise ValueError(&quot;Sarvam LLM requires a non-empty model string.&quot;)
+        self._validate_model(model)
+
+        if base_url is None:
+            api_version = &quot;v1&quot; if model in self._V1_MODELS else &quot;v2&quot;
+            base_url = f&quot;{self._DEFAULT_BASE_URL}/{api_version}&quot;
+
+        super().__init__(
+            api_key=api_key,
+            base_url=base_url,
+            settings=default_settings,
+            default_headers=default_headers,
+            **kwargs,
+        )
+        # The /v2 defaults don&#x27;t apply on /v1, which accepts only low/medium/high.
+        self._uses_v1_api = base_url.rstrip(&quot;/&quot;).endswith(&quot;/v1&quot;)
+
+    def create_client(
+        self,
+        api_key=None,
+        base_url=None,
+        organization=None,
+        project=None,
+        default_headers=None,
+        **kwargs,
+    ):
+        # 📄 docstring hidden (lines 143-146), see repo
+        merged_headers = dict(default_headers or {})
+        # sdk_headers() carries Pipecat User-Agent and should override caller-provided value.
+        merged_headers.update(sdk_headers())
+        if api_key:
+            merged_headers[&quot;api-subscription-key&quot;] = api_key
+
+        logger.debug(f&quot;Creating Sarvam client with API {base_url}&quot;)
+        return super().create_client(
+            api_key=api_key,
+            base_url=base_url,
+            organization=organization,
+            project=project,
+            default_headers=merged_headers,
+            **kwargs,
+        )</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L59</span>⭐ Reuses the whole OpenAI implementation.</li><li data-idx="5" data-n="1"><span class="ln">L68</span>Sarvam has no "developer" role, so such messages are converted to user messages.</li><li data-idx="7" data-n="3"><span class="ln">L70–72</span>Allowed models.</li><li data-idx="10" data-n="4"><span class="ln">L73–76</span>Capability tables by exact model name (repo rule: never derive from version numbers).</li><li data-idx="18" data-n="1"><span class="ln">L81</span>Base URL.</li><li data-idx="32" data-n="5"><span class="ln">L105–109</span>Default model <code>sarvam-105b</code>.</li><li data-idx="40" data-n="1"><span class="ln">L113</span>Your settings override defaults.</li><li data-idx="45" data-n="1"><span class="ln">L118</span>Reject unknown models early.</li><li data-idx="48" data-n="2"><span class="ln">L121–122</span>Pick API version by model.</li><li data-idx="51" data-n="7"><span class="ln">L124–130</span>Hand off to OpenAILLMService.</li><li data-idx="61" data-n="1"><span class="ln">L134</span>Customize the OpenAI client:</li><li data-idx="75" data-n="1"><span class="ln">L151</span>Sarvam's auth header.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/sarvam/llm.py</span><span class="r">lines 163–253</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/sarvam/llm.py#L163-L253" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="163" class="">163</span><span data-l="164" class="skip">164-170</span><span data-l="171" class="">171</span><span data-l="172" class="">172</span><span data-l="173" class="">173</span><span data-l="174" class="">174</span><span data-l="175" class="">175</span><span data-l="176" class="">176</span><span data-l="177" class="">177</span><span data-l="178" class="">178</span><span data-l="179" class="">179</span><span data-l="180" class="">180</span><span data-l="181" class="">181</span><span data-l="182" class="">182</span><span data-l="183" class="">183</span><span data-l="184" class="">184</span><span data-l="185" class="skip">185-201</span><span data-l="202" class="">202</span><span data-l="203" class="">203</span><span data-l="204" class="">204</span><span data-l="205" class="">205</span><span data-l="206" class="">206</span><span data-l="207" class="">207</span><span data-l="208" class="">208</span><span data-l="209" class="">209</span><span data-l="210" class="">210</span><span data-l="211" class="">211</span><span data-l="212" class="">212</span><span data-l="213" class="">213</span><span data-l="214" class="">214</span><span data-l="215" class="">215</span><span data-l="216" class="">216</span><span data-l="217" class="">217</span><span data-l="218" class="">218</span><span data-l="219" class="skip">219</span><span data-l="220" class="">220</span><span data-l="221" class="">221</span><span data-l="222" class="">222</span><span data-l="223" class="">223</span><span data-l="224" class="">224</span><span data-l="225" class="">225</span><span data-l="226" class="">226</span><span data-l="227" class="">227</span><span data-l="228" class="">228</span><span data-l="229" class="skip">229-233</span><span data-l="234" class="">234</span><span data-l="235" class="">235</span><span data-l="236" class="">236</span><span data-l="237" class="">237</span><span data-l="238" class="">238</span><span data-l="239" class="">239</span><span data-l="240" class="">240</span><span data-l="241" class="">241</span><span data-l="242" class="">242</span><span data-l="243" class="">243</span><span data-l="244" class="">244</span><span data-l="245" class="">245</span><span data-l="246" class="">246</span><span data-l="247" class="">247</span><span data-l="248" class="">248</span><span data-l="249" class="">249</span><span data-l="250" class="">250</span><span data-l="251" class="">251</span><span data-l="252" class="">252</span><span data-l="253" class="">253</span></div><pre class="code"><code class="language-python">    async def _process_context(self, context: LLMContext):
+        # 📄 docstring hidden (lines 164-170), see repo
+        error = self._validate_request(await self._invocation_params(context))
+        if error:
+            await self.push_error(error)
+            return
+
+        await super()._process_context(context)
+
+    async def run_inference(
+        self,
+        context: LLMContext,
+        max_tokens: int | None = None,
+        system_instruction: str | None = None,
+        response_schema: dict[str, Any] | None = None,
+    ) -&gt; str | None:
+        # 📄 docstring hidden (lines 185-201), see repo
+        error = self._validate_request(
+            await self._invocation_params(context, system_instruction=system_instruction)
+        )
+        if error:
+            await self.push_error(error)
+            return None
+
+        return await super().run_inference(
+            context,
+            max_tokens=max_tokens,
+            system_instruction=system_instruction,
+            response_schema=response_schema,
+        )
+
+    async def _invocation_params(
+        self, context: LLMContext, system_instruction: str | None = None
+    ) -&gt; OpenAILLMInvocationParams:
+        # 📄 docstring hidden (lines 219), see repo
+        adapter = self.get_llm_adapter()
+        return await adapter.get_llm_invocation_params(
+            context,
+            system_instruction=system_instruction
+            or assert_given(self._settings.system_instruction),
+            convert_developer_to_user=not self.supports_developer_role,
+        )
+
+    def build_chat_completion_params(self, params_from_context: OpenAILLMInvocationParams) -&gt; dict:
+        # 📄 docstring hidden (lines 229-233), see repo
+        params = super().build_chat_completion_params(params_from_context)
+        params.pop(&quot;stream_options&quot;, None)
+        params.pop(&quot;max_completion_tokens&quot;, None)
+        params.pop(&quot;service_tier&quot;, None)
+
+        model = self._settings.model
+
+        if model in self._WIKI_GROUNDING_MODELS:
+            self._merge_extra_body(params, {&quot;wiki_grounding&quot;: self._settings.wiki_grounding})
+
+        if (
+            model in self._REASONING_MODELS
+            and is_given(self._settings.reasoning_effort)
+            and self._settings.reasoning_effort is not None
+        ):
+            params[&quot;reasoning_effort&quot;] = self._settings.reasoning_effort
+
+        self._maybe_apply_thinking_default(params)
+
+        return params</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L163</span>Called by the OpenAI base when an LLMContextFrame arrives.</li><li data-idx="2" data-n="3"><span class="ln">L171–173</span>Validate tools/vision/capabilities first; push an error instead of calling the API.</li><li data-idx="7" data-n="1"><span class="ln">L176</span>Then the normal OpenAI streaming path.</li><li data-idx="9" data-n="1"><span class="ln">L178</span>Out-of-band (non-streaming) inference, same validation.</li><li data-idx="43" data-n="1"><span class="ln">L228</span>Adjust the request body:</li><li data-idx="46" data-n="3"><span class="ln">L235–237</span>Drop OpenAI params Sarvam doesn't accept.</li><li data-idx="52" data-n="2"><span class="ln">L241–242</span>Add <code>wiki_grounding</code> where supported.</li><li data-idx="56" data-n="5"><span class="ln">L245–249</span>Pass <code>reasoning_effort</code> if set.</li><li data-idx="62" data-n="1"><span class="ln">L251</span>Else apply the lowest-reasoning default (CONTRIBUTING: "Reasoning Defaults for LLM Services").</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>stt.py: SarvamSTTService (WebSocket)</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/sarvam/stt.py</span> · <b>SarvamSTTService.run_stt</b><span class="r">lines 607–643</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/sarvam/stt.py#L607-L643" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="607" class="">607</span><span data-l="608" class="skip">608-615</span><span data-l="616" class="">616</span><span data-l="617" class="">617</span><span data-l="618" class="">618</span><span data-l="619" class="">619</span><span data-l="620" class="">620</span><span data-l="621" class="">621</span><span data-l="622" class="">622</span><span data-l="623" class="">623</span><span data-l="624" class="">624</span><span data-l="625" class="">625</span><span data-l="626" class="">626</span><span data-l="627" class="">627</span><span data-l="628" class="">628</span><span data-l="629" class="">629</span><span data-l="630" class="">630</span><span data-l="631" class="">631</span><span data-l="632" class="">632</span><span data-l="633" class="">633</span><span data-l="634" class="">634</span><span data-l="635" class="">635</span><span data-l="636" class="">636</span><span data-l="637" class="">637</span><span data-l="638" class="">638</span><span data-l="639" class="">639</span><span data-l="640" class="">640</span><span data-l="641" class="">641</span><span data-l="642" class="">642</span><span data-l="643" class="">643</span></div><pre class="code"><code class="language-python">    async def run_stt(self, audio: bytes) -&gt; AsyncGenerator[Frame | None, None]:
+        # 📄 docstring hidden (lines 608-615), see repo
+        if not self._socket_client:
+            yield None
+            return
+
+        try:
+            # Convert audio bytes to base64 for Sarvam API
+            audio_base64 = base64.b64encode(audio).decode(&quot;utf-8&quot;)
+
+            # Convert input_audio_codec to encoding format (prepend &quot;audio/&quot; if needed)
+            encoding = (
+                self._input_audio_codec
+                if self._input_audio_codec.startswith(&quot;audio/&quot;)
+                else f&quot;audio/{self._input_audio_codec}&quot;
+            )
+
+            # Build method arguments
+            method_kwargs = {
+                &quot;audio&quot;: audio_base64,
+                &quot;encoding&quot;: encoding,
+                &quot;sample_rate&quot;: self.sample_rate,
+            }
+
+            await self._socket_client.transcribe(**method_kwargs)
+
+        except Exception as e:
+            yield ErrorFrame(error=f&quot;Error sending audio to Sarvam: {e}&quot;, exception=e)
+
+        yield None</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="3"><span class="ln">L616–618</span>Not connected → yield None.</li><li data-idx="8" data-n="1"><span class="ln">L622</span>Sarvam wants base64 audio.</li><li data-idx="11" data-n="5"><span class="ln">L625–629</span>Normalize the codec to <code>audio/...</code>.</li><li data-idx="24" data-n="1"><span class="ln">L638</span>⭐ Send audio. Transcripts come back asynchronously and are pushed as frames by a receive handler.</li><li data-idx="27" data-n="1"><span class="ln">L641</span>Errors as frames (go upstream).</li><li data-idx="29" data-n="1"><span class="ln">L643</span>Nothing to push right now.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/sarvam/stt.py</span> · <b>SarvamSTTService.process_frame</b><span class="r">lines 520–532</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/sarvam/stt.py#L520-L532" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="520" class="">520</span><span data-l="521" class="skip">521-525</span><span data-l="526" class="">526</span><span data-l="527" class="">527</span><span data-l="528" class="">528</span><span data-l="529" class="">529</span><span data-l="530" class="">530</span><span data-l="531" class="">531</span><span data-l="532" class="">532</span></div><pre class="code"><code class="language-python">    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 521-525), see repo
+        await super().process_frame(frame, direction)
+
+        # Only handle VAD frames when not using Sarvam&#x27;s VAD signals
+        if not self._settings.vad_signals:
+            if isinstance(frame, VADUserStoppedSpeakingFrame):
+                if self._socket_client:
+                    await self._socket_client.flush()</code></pre></div><div class="notes"><ol><li data-idx="5" data-n="4"><span class="ln">L529–532</span>If Sarvam's own VAD signals are off, use Pipecat's VAD stop to <b>flush</b> (finalize) the transcript.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>stt.py: SarvamHttpSTTService (segmented)</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/sarvam/stt.py</span> · <b>SarvamHttpSTTService.run_stt</b><span class="r">lines 2050–2099</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/sarvam/stt.py#L2050-L2099" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="2050" class="">2050</span><span data-l="2051" class="skip">2051-2063</span><span data-l="2064" class="">2064</span><span data-l="2065" class="">2065</span><span data-l="2066" class="">2066</span><span data-l="2067" class="">2067</span><span data-l="2068" class="">2068</span><span data-l="2069" class="">2069</span><span data-l="2070" class="">2070</span><span data-l="2071" class="">2071</span><span data-l="2072" class="">2072</span><span data-l="2073" class="">2073</span><span data-l="2074" class="">2074</span><span data-l="2075" class="">2075</span><span data-l="2076" class="">2076</span><span data-l="2077" class="">2077</span><span data-l="2078" class="">2078</span><span data-l="2079" class="">2079</span><span data-l="2080" class="">2080</span><span data-l="2081" class="">2081</span><span data-l="2082" class="">2082</span><span data-l="2083" class="">2083</span><span data-l="2084" class="">2084</span><span data-l="2085" class="">2085</span><span data-l="2086" class="">2086</span><span data-l="2087" class="">2087</span><span data-l="2088" class="">2088</span><span data-l="2089" class="">2089</span><span data-l="2090" class="">2090</span><span data-l="2091" class="">2091</span><span data-l="2092" class="">2092</span><span data-l="2093" class="">2093</span><span data-l="2094" class="">2094</span><span data-l="2095" class="">2095</span><span data-l="2096" class="">2096</span><span data-l="2097" class="">2097</span><span data-l="2098" class="">2098</span><span data-l="2099" class="">2099</span></div><pre class="code"><code class="language-python">    async def run_stt(self, audio: bytes) -&gt; AsyncGenerator[Frame | None, None]:
+        # 📄 docstring hidden (lines 2051-2063), see repo
+        try:
+            await self.start_processing_metrics()
+
+            responses = [
+                await self._transcribe(chunk) for chunk in _split_wav(audio, _HTTP_MAX_REQUEST_SECS)
+            ]
+
+            await self.stop_processing_metrics()
+
+            transcript = &quot; &quot;.join(
+                r.transcript.strip() for r in responses if r.transcript and r.transcript.strip()
+            )
+            if not transcript:
+                return
+
+            # Prefer the language Sarvam detected; fall back to the configured one.
+            # Either can resolve to None -- an unrecognized code, or Sarvam&#x27;s own
+            # &quot;unknown&quot;/auto-detect placeholder -- in which case the frame is left
+            # without a language rather than guessing one.
+            detected = next((r.language_code for r in responses if r.language_code), None)
+            language = self._map_language_code_to_enum(detected or self._get_language_string())
+
+            await self._handle_transcription(transcript, True, language)
+            logger.debug(f&quot;Transcription: [{transcript}]&quot;)
+            yield TranscriptionFrame(
+                transcript,
+                self._user_id,
+                time_now_iso8601(),
+                language,
+                result=(
+                    responses[0].dict() if len(responses) == 1 else [r.dict() for r in responses]
+                ),
+            )
+
+        except Exception as e:
+            yield ErrorFrame(error=f&quot;Sarvam HTTP STT error: {e}&quot;, exception=e)</code></pre></div><div class="notes"><ol><li data-idx="3" data-n="1"><span class="ln">L2065</span>Segmented STT is one discrete request, so processing metrics make sense here.</li><li data-idx="6" data-n="2"><span class="ln">L2068–2069</span>Split long audio and transcribe each chunk via HTTP.</li><li data-idx="11" data-n="3"><span class="ln">L2073–2075</span>Join the pieces.</li><li data-idx="21" data-n="2"><span class="ln">L2083–2084</span>Prefer the language Sarvam detected.</li><li data-idx="26" data-n="9"><span class="ln">L2088–2096</span>⭐ Yield the final transcript frame.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>tts.py: HTTP and WebSocket TTS</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/sarvam/tts.py</span> · <b>SarvamHttpTTSService.run_tts</b><span class="r">lines 612–693</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/sarvam/tts.py#L612-L693" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="612" class="">612</span><span data-l="613" class="">613</span><span data-l="614" class="skip">614-622</span><span data-l="623" class="">623</span><span data-l="624" class="">624</span><span data-l="625" class="">625</span><span data-l="626" class="">626</span><span data-l="627" class="">627</span><span data-l="628" class="">628</span><span data-l="629" class="">629</span><span data-l="630" class="">630</span><span data-l="631" class="">631</span><span data-l="632" class="">632</span><span data-l="633" class="">633</span><span data-l="634" class="">634</span><span data-l="635" class="">635</span><span data-l="636" class="">636</span><span data-l="637" class="">637</span><span data-l="638" class="">638</span><span data-l="639" class="">639</span><span data-l="640" class="">640</span><span data-l="641" class="">641</span><span data-l="642" class="">642</span><span data-l="643" class="">643</span><span data-l="644" class="">644</span><span data-l="645" class="">645</span><span data-l="646" class="">646</span><span data-l="647" class="">647</span><span data-l="648" class="">648</span><span data-l="649" class="">649</span><span data-l="650" class="">650</span><span data-l="651" class="">651</span><span data-l="652" class="">652</span><span data-l="653" class="">653</span><span data-l="654" class="">654</span><span data-l="655" class="">655</span><span data-l="656" class="">656</span><span data-l="657" class="">657</span><span data-l="658" class="">658</span><span data-l="659" class="">659</span><span data-l="660" class="">660</span><span data-l="661" class="">661</span><span data-l="662" class="">662</span><span data-l="663" class="">663</span><span data-l="664" class="">664</span><span data-l="665" class="">665</span><span data-l="666" class="">666</span><span data-l="667" class="">667</span><span data-l="668" class="">668</span><span data-l="669" class="">669</span><span data-l="670" class="">670</span><span data-l="671" class="">671</span><span data-l="672" class="">672</span><span data-l="673" class="">673</span><span data-l="674" class="">674</span><span data-l="675" class="">675</span><span data-l="676" class="">676</span><span data-l="677" class="">677</span><span data-l="678" class="">678</span><span data-l="679" class="">679</span><span data-l="680" class="">680</span><span data-l="681" class="">681</span><span data-l="682" class="">682</span><span data-l="683" class="">683</span><span data-l="684" class="">684</span><span data-l="685" class="">685</span><span data-l="686" class="">686</span><span data-l="687" class="">687</span><span data-l="688" class="">688</span><span data-l="689" class="">689</span><span data-l="690" class="">690</span><span data-l="691" class="">691</span><span data-l="692" class="">692</span><span data-l="693" class="">693</span></div><pre class="code"><code class="language-python">    @traced_tts
+    async def run_tts(self, text: str, context_id: str) -&gt; AsyncGenerator[Frame | None, None]:
+        # 📄 docstring hidden (lines 614-622), see repo
+        try:
+            # Build payload with common parameters
+            payload = {
+                &quot;text&quot;: text,
+                &quot;target_language_code&quot;: self._settings.language,
+                &quot;speaker&quot;: self._settings.voice,
+                &quot;speech_sample_rate&quot;: self.sample_rate,
+                &quot;enable_preprocessing&quot;: self._settings.enable_preprocessing,
+                &quot;model&quot;: self._settings.model,
+                &quot;pace&quot;: self._settings.pace if self._settings.pace is not None else 1.0,
+            }
+
+            # Add model-specific parameters based on config
+            if self._config.supports_pitch:
+                payload[&quot;pitch&quot;] = self._settings.pitch if self._settings.pitch is not None else 0.0
+            if self._config.supports_loudness:
+                payload[&quot;loudness&quot;] = (
+                    self._settings.loudness if self._settings.loudness is not None else 1.0
+                )
+            if self._config.supports_temperature:
+                payload[&quot;temperature&quot;] = (
+                    self._settings.temperature if self._settings.temperature is not None else 0.6
+                )
+            if self._settings.dict_id is not None:
+                payload[&quot;dict_id&quot;] = self._settings.dict_id
+
+            headers = {
+                &quot;api-subscription-key&quot;: self._api_key,
+                &quot;Content-Type&quot;: &quot;application/json&quot;,
+                **sdk_headers(),
+            }
+
+            url = f&quot;{self._base_url}/text-to-speech&quot;
+
+            async with self._session.post(url, json=payload, headers=headers) as response:
+                if response.status != 200:
+                    error_text = await response.text()
+                    yield ErrorFrame(error=f&quot;Sarvam API error: {error_text}&quot;)
+                    return
+
+                response_data = await response.json()
+
+            await self.start_tts_usage_metrics(text)
+
+            # Decode base64 audio data
+            if &quot;audios&quot; not in response_data or not response_data[&quot;audios&quot;]:
+                yield ErrorFrame(error=&quot;No audio data received&quot;)
+                return
+
+            # Get the first audio (there should be only one for single text input)
+            base64_audio = response_data[&quot;audios&quot;][0]
+            audio_data = base64.b64decode(base64_audio)
+
+            # Strip WAV header (first 44 bytes) if present
+            if len(audio_data) &gt; 44 and audio_data.startswith(b&quot;RIFF&quot;):
+                logger.debug(&quot;Stripping WAV header from Sarvam audio data&quot;)
+                audio_data = audio_data[44:]
+
+            frame = TTSAudioRawFrame(
+                audio=audio_data,
+                sample_rate=self.sample_rate,
+                num_channels=1,
+                context_id=context_id,
+            )
+
+            yield frame
+
+        except Exception as e:
+            yield ErrorFrame(error=f&quot;Error generating TTS: {e}&quot;, exception=e)
+        finally:
+            await self.stop_ttfb_metrics()</code></pre></div><div class="notes"><ol><li data-idx="5" data-n="9"><span class="ln">L625–633</span>Request body: text, language, speaker (voice), sample rate, model, pace.</li><li data-idx="16" data-n="11"><span class="ln">L636–646</span>Only send params the model supports (per-model config table).</li><li data-idx="30" data-n="1"><span class="ln">L650</span>Auth header.</li><li data-idx="35" data-n="1"><span class="ln">L655</span>Endpoint.</li><li data-idx="37" data-n="5"><span class="ln">L657–661</span>POST with aiohttp; non-200 → ErrorFrame.</li><li data-idx="53" data-n="2"><span class="ln">L673–674</span>Audio comes back base64-encoded.</li><li data-idx="57" data-n="3"><span class="ln">L677–679</span>Strip the 44-byte WAV header → raw PCM.</li><li data-idx="61" data-n="6"><span class="ln">L681–686</span>⭐ Yield one audio frame tagged with the context id.</li><li data-idx="73" data-n="1"><span class="ln">L693</span>Always stop TTFB metrics.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/sarvam/tts.py</span> · <b>SarvamTTSService.run_tts</b><span class="r">lines 1249–1277</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/sarvam/tts.py#L1249-L1277" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1249" class="">1249</span><span data-l="1250" class="">1250</span><span data-l="1251" class="skip">1251-1261</span><span data-l="1262" class="">1262</span><span data-l="1263" class="">1263</span><span data-l="1264" class="">1264</span><span data-l="1265" class="">1265</span><span data-l="1266" class="">1266</span><span data-l="1267" class="">1267</span><span data-l="1268" class="">1268</span><span data-l="1269" class="">1269</span><span data-l="1270" class="">1270</span><span data-l="1271" class="">1271</span><span data-l="1272" class="">1272</span><span data-l="1273" class="">1273</span><span data-l="1274" class="">1274</span><span data-l="1275" class="">1275</span><span data-l="1276" class="">1276</span><span data-l="1277" class="">1277</span></div><pre class="code"><code class="language-python">    @traced_tts
+    async def run_tts(self, text: str, context_id: str) -&gt; AsyncGenerator[Frame | None, None]:
+        # 📄 docstring hidden (lines 1251-1261), see repo
+        try:
+            if not self._websocket or self._websocket.state is State.CLOSED:
+                await self._connect()
+
+            try:
+                await self._send_text(text)
+                await self.start_tts_usage_metrics(text)
+            except Exception as e:
+                yield ErrorFrame(error=f&quot;Unknown error occurred: {e}&quot;)
+                yield TTSStoppedFrame(context_id=context_id)
+                await self._disconnect()
+                await self._connect()
+                return
+            yield None
+        except Exception as e:
+            yield ErrorFrame(error=f&quot;Unknown error occurred: {e}&quot;)</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="2"><span class="ln">L1263–1264</span>Connect lazily / reconnect.</li><li data-idx="8" data-n="1"><span class="ln">L1267</span>⭐ Send text over the WebSocket; audio arrives on a receive task and is appended to the audio context.</li><li data-idx="11" data-n="5"><span class="ln">L1270–1274</span>On send failure: error, stop the utterance, reconnect.</li><li data-idx="16" data-n="1"><span class="ln">L1275</span>Nothing to yield synchronously.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="call q"><span class="h">❓ Question this answers:</span>How does a provider plug in? Subclass a base, implement one or two methods, translate Pipecat settings ↔ provider API, return frames. Every other provider folder follows the same shape.</div>
+<div class="call tip"><span class="h">✅ Read next:</span><code>tests/test_sarvam_tts.py</code> to see how providers are tested without a network (mocks + <code>run_test</code>).</div>
+
+<button class="donebtn" id="donebtn" data-id="sarvam">✅ Mark this page as read</button>
+<div class="navpn"><a href="10-services-stt-llm-tts.html"><small>← Previous</small>🧠 Services: STT / LLM / TTS</a><a class="n" href="12-contributing.html"><small>Next →</small>🤝 Contributing in depth</a></div>
+<footer>Source: <a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f" target="_blank" rel="noopener">github.com/pipecat-ai/pipecat @ 33b076d79a874f56224bd90b13f656179452c99f</a> (committed 2026-12-04T10:03:46-03:00). Code excerpts © Daily, BSD 2-Clause License. Built offline; highlight.js bundled locally (BSD-3-Clause).</footer>
+</main></div><script src="assets/vendor/highlight.min.js"></script><script src="assets/app.js"></script></body></html>

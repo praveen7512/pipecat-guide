@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Services: STT / LLM / TTS · Pipecat Visual Guide</title>
+<link rel="stylesheet" href="assets/vendor/atom-one-dark.min.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><header class="top"><button class="burger" aria-label="menu">☰</button><a class="brand" href="index.html"><span>Pipecat</span> Visual Guide</a>
+<span class="prog" id="prog"></span><span class="sha" title="33b076d79a874f56224bd90b13f656179452c99f">pipecat-ai/pipecat @ 33b076d</span></header>
+<div class="layout"><nav class="side"><div class="grp">Start</div><a data-id="index" href="index.html" class=""><span class="num">🏠</span>Start here</a><div class="grp">Reading plan</div><a data-id="readme" href="01-readme.html" class=""><span class="num">1</span>README.md</a><a data-id="agents" href="02-agents-md.html" class=""><span class="num">2</span>AGENTS.md</a><a data-id="pipeline" href="03-pipeline.html" class=""><span class="num">3a</span>pipeline.py</a><a data-id="task" href="04-task-and-pipeline-worker.html" class=""><span class="num">3b</span>task.py → PipelineWorker</a><a data-id="runner" href="05-runner-and-worker-runner.html" class=""><span class="num">3c</span>runner.py → WorkerRunner</a><a data-id="workers" href="06-workers.html" class=""><span class="num">3d</span>src/pipecat/workers/</a><a data-id="examples" href="07-examples-getting-started.html" class=""><span class="num">4</span>examples/getting-started</a><a data-id="frames" href="08-frames-and-processors.html" class=""><span class="num">5</span>Frames + FrameProcessor</a><a data-id="transports" href="09-transports.html" class=""><span class="num">5b</span>Transports</a><a data-id="services" href="10-services-stt-llm-tts.html" class="cur"><span class="num">6a</span>Services: STT / LLM / TTS</a><a data-id="sarvam" href="11-sarvam-provider.html" class=""><span class="num">6b</span>Sarvam provider</a><div class="grp">Contribute</div><a data-id="contributing" href="12-contributing.html" class=""><span class="num">🤝</span>Contributing in depth</a><div class="grp">Extras</div><a data-id="videos" href="videos.html" class=""><span class="num">🎬</span>Animations &amp; videos</a></nav><main>
+<div class="crumb">Step 6a · for Praveen</div>
+<h1>🧠 Services: STT / LLM / TTS</h1>
+<div class="meta"><span class="pill">⏱ 25 min</span><span class="pill">📄 src/pipecat/services/{stt,tts,llm,ai}_service.py</span><span class="pill sha">commit 33b076d</span></div>
+<div class="toc" id="toc"></div>
+
+<div class="tldr"><b class="t">TL;DR, 30 SECONDS</b><ul><li>All AI services extend <b>AIService</b> (a FrameProcessor with settings + start/stop + <code>process_generator</code>).</li><li><b>STTService</b>: implement <code>run_stt(audio)</code>. <b>TTSService</b>: implement <code>run_tts(text, context_id)</code>. <b>LLMService</b>: function calling, extensions, settings; the provider handles <code>LLMContextFrame</code>.</li><li>These files are big (STT {nlines(S)}, TTS {nlines(Tt)}, LLM {nlines(L)} lines), so we read them <b>block by block</b>: only the parts a provider plugs into.</li><li>Variants: <code>SegmentedSTTService</code> (one request per utterance), <code>WebsocketSTTService</code>, <code>InterruptibleTTSService</code>, <code>WebsocketTTSService</code>, <code>WebsocketLLMService</code>…</li></ul></div>
+<div class="anim" id="anim-service-chain"><div class="ah"><b>🎞️ STT → LLM → TTS: what each base class does with frames</b><span class="badge">in-page animation</span><a class="vid" href="videos/service-chain.mp4" target="_blank">🎬 MP4 version</a></div><div class="stage"></div><div class="cap"></div><div class="ctl"><button class="play">▶ Play</button><button class="prev">◀ Prev</button><button class="next">Next ▶</button><button class="restart">↺ Restart</button><div class="bar"><i></i></div><label style="font-size:13px">speed <select class="speed"><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select></label></div><script type="application/json">{"id": "service-chain", "title": "STT \u2192 LLM \u2192 TTS: what each base class does with frames", "w": 1000, "h": 360, "stepMs": 3100, "nodes": [{"id": "in", "label": "input", "x": 70, "y": 120, "w": 100, "color": "#0c8599"}, {"id": "stt", "label": "STTService", "sub": "run_stt(audio)", "x": 230, "y": 120, "w": 160, "color": "#d6336c"}, {"id": "ua", "label": "user_aggregator", "x": 410, "y": 120, "w": 150, "color": "#5c940d"}, {"id": "llm", "label": "LLMService", "sub": "_process_context", "x": 590, "y": 120, "w": 160, "color": "#4263eb"}, {"id": "tts", "label": "TTSService", "sub": "run_tts(text, id)", "x": 780, "y": 120, "w": 170, "color": "#e67700"}, {"id": "out", "label": "output", "x": 930, "y": 250, "w": 100, "color": "#0c8599"}, {"id": "gen", "label": "AIService.process_generator", "sub": "pushes each yielded frame", "x": 420, "y": 290, "w": 300, "color": "#5f3dc4"}], "edges": [["in", "stt"], ["stt", "ua"], ["ua", "llm"], ["llm", "tts"], ["tts", "out"]], "steps": [{"caption": "STT gets <code>InputAudioRawFrame</code>s. <code>process_frame</code> \u2192 <code>process_audio_frame</code>: skip if muted/unusable, resample, track usage.", "active": ["stt"], "moves": [{"from": "in", "to": "stt", "label": "InputAudioRawFrame", "color": "#63e6be"}]}, {"caption": "\u2026then <code>process_generator(self.run_stt(audio))</code>. <b>Your provider implements <code>run_stt</code></b> as an async generator that yields frames (or None).", "active": ["stt", "gen"], "moves": [{"from": "stt", "to": "gen", "label": "run_stt()", "color": "#d0bfff"}]}, {"caption": "Streaming providers (like Sarvam WebSocket) usually yield None and push <code>TranscriptionFrame</code>s later from a receive task. Either way, text goes downstream.", "moves": [{"from": "stt", "to": "ua", "label": "TranscriptionFrame", "color": "#a5d8ff"}]}, {"caption": "The user aggregator adds the turn to the context and sends <code>LLMContextFrame</code>. The base <code>LLMService.process_frame</code> runs extensions, handles interruptions/settings, syncs tool handlers.", "active": ["ua", "llm"], "moves": [{"from": "ua", "to": "llm", "label": "LLMContextFrame", "color": "#d0bfff"}]}, {"caption": "The provider subclass (e.g. OpenAI base, which Sarvam extends) pushes <code>LLMFullResponseStartFrame</code>, streams <code>LLMTextFrame</code>s, then <code>LLMFullResponseEndFrame</code>.", "active": ["llm"], "moves": [{"from": "llm", "to": "tts", "label": "LLMFullResponseStart", "color": "#dee2e6", "dur": 0.3}, {"from": "llm", "to": "tts", "label": "LLMTextFrame", "color": "#a5d8ff", "d": 0.3, "dur": 0.4}, {"from": "llm", "to": "tts", "label": "LLMFullResponseEnd", "color": "#dee2e6", "d": 0.7, "dur": 0.3}]}, {"caption": "TTS aggregates text (default: by <b>sentence</b>, <code>TextAggregationMode.SENTENCE</code>), then calls <b>your</b> <code>run_tts(text, context_id)</code>.", "active": ["tts", "gen"], "moves": [{"from": "tts", "to": "gen", "label": "run_tts()", "color": "#d0bfff"}]}, {"caption": "Audio comes out as <code>TTSStartedFrame</code> \u2192 <code>TTSAudioRawFrame</code>\u2026 \u2192 <code>TTSStoppedFrame</code>, kept in order per audio context.", "active": ["tts", "out"], "moves": [{"from": "tts", "to": "out", "label": "TTSAudioRawFrame", "color": "#63e6be"}]}, {"caption": "If a generator yields an <code>ErrorFrame</code>, <code>process_generator</code> calls <code>push_error_frame</code> \u2192 the error goes <b>upstream</b>.", "active": ["gen"], "moves": [{"from": "tts", "to": "in", "label": "ErrorFrame", "color": "#ff6b6b", "up": true}]}]}</script></div>
+<h2>AIService: the common parent</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/ai_service.py</span> · <b>AIService.process_generator</b><span class="r">lines 295–309</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/ai_service.py#L295-L309" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="295" class="">295</span><span data-l="296" class="skip">296-303</span><span data-l="304" class="">304</span><span data-l="305" class="">305</span><span data-l="306" class="">306</span><span data-l="307" class="">307</span><span data-l="308" class="">308</span><span data-l="309" class="">309</span></div><pre class="code"><code class="language-python">    async def process_generator(self, generator: AsyncGenerator[Frame | None, None]):
+        # 📄 docstring hidden (lines 296-303), see repo
+        async for f in generator:
+            if f:
+                if isinstance(f, ErrorFrame):
+                    await self.push_error_frame(f)
+                else:
+                    await self.push_frame(f)</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="1"><span class="ln">L304</span>Consume whatever <code>run_stt</code>/<code>run_tts</code> yields…</li><li data-idx="3" data-n="1"><span class="ln">L305</span>…skip None (used to say "nothing right now")…</li><li data-idx="4" data-n="2"><span class="ln">L306–307</span>…errors go upstream via <code>push_error_frame</code>…</li><li data-idx="7" data-n="1"><span class="ln">L309</span>…everything else is pushed downstream.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>STTService</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/stt_service.py</span><span class="r">lines 74–89</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/stt_service.py#L74-L89" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="74" class="">74</span><span data-l="75" class="">75</span><span data-l="76" class="">76</span><span data-l="77" class="">77</span><span data-l="78" class="">78</span><span data-l="79" class="">79</span><span data-l="80" class="">80</span><span data-l="81" class="">81</span><span data-l="82" class="">82</span><span data-l="83" class="">83</span><span data-l="84" class="">84</span><span data-l="85" class="">85</span><span data-l="86" class="">86</span><span data-l="87" class="">87</span><span data-l="88" class="">88</span><span data-l="89" class="">89</span></div><pre class="code"><code class="language-python">class STTService(AIService):
+    &quot;&quot;&quot;Base class for speech-to-text services.
+
+    Provides common functionality for STT services including audio passthrough,
+    muting, settings management, and audio processing. Subclasses must implement
+    the run_stt method to provide actual speech recognition.
+
+    Input audio reaches :meth:`run_stt` at :attr:`send_sample_rate`, resampled
+    when it arrives at another rate. A service whose provider takes only some
+    rates overrides :attr:`send_sample_rate` and gives the provider that rate.
+
+    Includes an optional keepalive mechanism that sends silent audio when no real
+    audio has been sent for a configurable timeout, preventing servers from closing
+    idle connections (e.g. when behind a ServiceSwitcher). Subclasses that enable
+    keepalive must override ``_send_keepalive()`` to deliver the silence in the
+    appropriate service-specific protocol.</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L74</span>Base for speech-to-text.</li><li data-idx="4" data-n="2"><span class="ln">L78–79</span>⭐ The contract: implement <code>run_stt</code>.</li><li data-idx="7" data-n="3"><span class="ln">L81–83</span>Audio is resampled for you.</li><li data-idx="11" data-n="5"><span class="ln">L85–89</span>Optional keepalive silence for idle WebSocket connections.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/stt_service.py</span> · <b>STTService.run_stt</b><span class="r">lines 617–631</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/stt_service.py#L617-L631" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="617" class="">617</span><span data-l="618" class="">618</span><span data-l="619" class="skip">619-629</span><span data-l="630" class="">630</span><span data-l="631" class="">631</span></div><pre class="code"><code class="language-python">    @abstractmethod
+    async def run_stt(self, audio: bytes) -&gt; AsyncGenerator[Frame | None, None]:
+        # 📄 docstring hidden (lines 619-629), see repo
+        raise NotImplementedError
+        yield  # pragma: no cover</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L617</span>Must override.</li><li data-idx="1" data-n="1"><span class="ln">L618</span>Gets raw PCM bytes, yields Frames (or None).</li><li data-idx="4" data-n="1"><span class="ln">L631</span>Trick to make this an async <i>generator</i>.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/stt_service.py</span> · <b>STTService.process_frame</b><span class="r">lines 751–800</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/stt_service.py#L751-L800" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="751" class="">751</span><span data-l="752" class="skip">752-757</span><span data-l="758" class="">758</span><span data-l="759" class="">759</span><span data-l="760" class="">760</span><span data-l="761" class="">761</span><span data-l="762" class="">762</span><span data-l="763" class="">763</span><span data-l="764" class="">764</span><span data-l="765" class="">765</span><span data-l="766" class="">766</span><span data-l="767" class="">767</span><span data-l="768" class="">768</span><span data-l="769" class="">769</span><span data-l="770" class="">770</span><span data-l="771" class="">771</span><span data-l="772" class="">772</span><span data-l="773" class="">773</span><span data-l="774" class="">774</span><span data-l="775" class="">775</span><span data-l="776" class="">776</span><span data-l="777" class="">777</span><span data-l="778" class="">778</span><span data-l="779" class="">779</span><span data-l="780" class="">780</span><span data-l="781" class="">781</span><span data-l="782" class="">782</span><span data-l="783" class="">783</span><span data-l="784" class="">784</span><span data-l="785" class="">785</span><span data-l="786" class="">786</span><span data-l="787" class="">787</span><span data-l="788" class="">788</span><span data-l="789" class="">789</span><span data-l="790" class="">790</span><span data-l="791" class="">791</span><span data-l="792" class="">792</span><span data-l="793" class="">793</span><span data-l="794" class="">794</span><span data-l="795" class="">795</span><span data-l="796" class="">796</span><span data-l="797" class="">797</span><span data-l="798" class="">798</span><span data-l="799" class="">799</span><span data-l="800" class="">800</span></div><pre class="code"><code class="language-python">    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 752-757), see repo
+        await super().process_frame(frame, direction)
+
+        if isinstance(frame, InputAudioRawFrame):
+            # In this service we accumulate audio internally and at the end we
+            # push a TextFrame. We also push audio downstream in case someone
+            # else needs it.
+            await self.process_audio_frame(frame, direction)
+            if self._audio_passthrough:
+                await self.push_frame(frame, direction)
+        elif isinstance(frame, VADUserStartedSpeakingFrame):
+            await self._handle_vad_user_started_speaking(frame)
+            await self.push_frame(frame, direction)
+        elif isinstance(frame, VADUserStoppedSpeakingFrame):
+            await self._handle_vad_user_stopped_speaking(frame)
+            await self.push_frame(frame, direction)
+        elif isinstance(frame, UserStoppedSpeakingFrame):
+            await self._maybe_reconnect_on_user_stopped_speaking()
+            await self.push_frame(frame, direction)
+        elif isinstance(frame, STTUpdateSettingsFrame):
+            if frame.service is not None and frame.service is not self:
+                await self.push_frame(frame, direction)
+            elif frame.delta is not None:
+                await self._update_settings(frame.delta)
+            elif frame.settings:
+                # Backward-compatible path: convert legacy dict to settings object.
+                warn_deprecated(
+                    &quot;`STTUpdateSettingsFrame(settings={...})` is deprecated since 0.0.104 and &quot;
+                    &quot;will be removed in 2.0.0. Use &quot;
+                    &quot;`STTUpdateSettingsFrame(delta=STTSettings(...))` instead.&quot;,
+                    stacklevel=2,
+                )
+                delta = type(self._settings).from_mapping(frame.settings)
+                await self._update_settings(delta)
+        elif isinstance(frame, STTMuteFrame):
+            await self._handle_stt_mute(frame)
+        elif isinstance(frame, InterruptionFrame):
+            await self._reset_stt_ttfb_state()
+            await self.push_frame(frame, direction)
+        elif isinstance(frame, LLMContextAssistantTurnFrame):
+            await self._process_assistant_turn(frame.text)
+            await self.push_frame(frame, direction)
+        else:
+            await self.push_frame(frame, direction)</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="7"><span class="ln">L760–766</span>Audio → <code>process_audio_frame</code>; optionally also pass audio on (<code>audio_passthrough</code>).</li><li data-idx="11" data-n="6"><span class="ln">L767–772</span>VAD start/stop signals (some providers use them to finalize).</li><li data-idx="20" data-n="15"><span class="ln">L776–790</span>Change settings at runtime via a frame (delta settings; old dict style is deprecated).</li><li data-idx="35" data-n="2"><span class="ln">L791–792</span>Mute STT.</li><li data-idx="37" data-n="3"><span class="ln">L793–795</span>Reset TTFB tracking on interruptions.</li><li data-idx="43" data-n="2"><span class="ln">L799–800</span>Golden rule: push everything else.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/stt_service.py</span> · <b>STTService.process_audio_frame</b><span class="r">lines 704–749</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/stt_service.py#L704-L749" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="704" class="">704</span><span data-l="705" class="skip">705-716</span><span data-l="717" class="">717</span><span data-l="718" class="">718</span><span data-l="719" class="">719</span><span data-l="720" class="">720</span><span data-l="721" class="">721</span><span data-l="722" class="">722</span><span data-l="723" class="">723</span><span data-l="724" class="">724</span><span data-l="725" class="">725</span><span data-l="726" class="">726</span><span data-l="727" class="">727</span><span data-l="728" class="">728</span><span data-l="729" class="">729</span><span data-l="730" class="">730</span><span data-l="731" class="">731</span><span data-l="732" class="">732</span><span data-l="733" class="">733</span><span data-l="734" class="">734</span><span data-l="735" class="">735</span><span data-l="736" class="">736</span><span data-l="737" class="">737</span><span data-l="738" class="">738</span><span data-l="739" class="">739</span><span data-l="740" class="">740</span><span data-l="741" class="">741</span><span data-l="742" class="">742</span><span data-l="743" class="">743</span><span data-l="744" class="">744</span><span data-l="745" class="">745</span><span data-l="746" class="">746</span><span data-l="747" class="">747</span><span data-l="748" class="">748</span><span data-l="749" class="">749</span></div><pre class="code"><code class="language-python">    async def process_audio_frame(self, frame: InputAudioRawFrame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 705-716), see repo
+        if self._reconnecting:
+            self._reconnect_audio_buffer.append((frame, direction))
+            return
+
+        if self._muted:
+            return
+
+        # A service that can no longer work can&#x27;t transcribe anything, and
+        # services that connect on demand would attempt a handshake per chunk.
+        if not self.is_usable:
+            return
+
+        self._last_audio_time = time.monotonic()
+
+        # UserAudioRawFrame contains a user_id (e.g. Daily, Livekit)
+        if isinstance(frame, UserAudioRawFrame):
+            self._user_id = frame.user_id
+        # InputAudioRawFrame does not have a user_id (e.g. SmallWebRTCTransport, websockets)
+        else:
+            self._user_id = &quot;&quot;
+
+        if not frame.audio:
+            # Ignoring in case we don&#x27;t have audio to transcribe.
+            logger.warning(
+                f&quot;Empty audio frame received for STT service: {self.name} {frame.num_frames}&quot;
+            )
+            return
+
+        audio = await self._resample_audio_frame(frame)
+
+        self._record_stt_audio_usage(audio)
+
+        await self.process_generator(self.run_stt(audio))</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="3"><span class="ln">L717–719</span>Buffer audio while reconnecting.</li><li data-idx="6" data-n="2"><span class="ln">L721–722</span>Muted → drop.</li><li data-idx="11" data-n="2"><span class="ln">L726–727</span>Broken service → drop (don't spam reconnects).</li><li data-idx="17" data-n="5"><span class="ln">L732–736</span>Remember which user spoke (Daily/LiveKit give user ids).</li><li data-idx="30" data-n="1"><span class="ln">L745</span>Resample to the provider's rate.</li><li data-idx="34" data-n="1"><span class="ln">L749</span>⭐ Call the provider.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>TTSService</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/tts_service.py</span><span class="r">lines 151–162</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/tts_service.py#L151-L162" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="151" class="">151</span><span data-l="152" class="">152</span><span data-l="153" class="">153</span><span data-l="154" class="">154</span><span data-l="155" class="">155</span><span data-l="156" class="">156</span><span data-l="157" class="">157</span><span data-l="158" class="">158</span><span data-l="159" class="">159</span><span data-l="160" class="">160</span><span data-l="161" class="">161</span><span data-l="162" class="">162</span></div><pre class="code"><code class="language-python">class TTSService(AIService):
+    &quot;&quot;&quot;Base class for text-to-speech services.
+
+    Provides common functionality for TTS services including text aggregation,
+    filtering, audio generation, and frame management. Supports configurable
+    sentence aggregation, silence insertion, and frame processing control.
+
+    Event handlers:
+        on_connected: Called when connected to the TTS service.
+        on_disconnected: Called when disconnected from the TTS service.
+        on_connection_error: Called when a connection to the TTS service error occurs.
+        on_tts_request: Called before a TTS request is made, with the context ID and text.</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L151</span>Base for text-to-speech.</li><li data-idx="3" data-n="1"><span class="ln">L154</span>It aggregates LLM text (sentences by default) before synthesis.</li><li data-idx="7" data-n="5"><span class="ln">L158–162</span>Connection events + <code>on_tts_request</code>.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/tts_service.py</span> · <b>TextAggregationMode</b><span class="r">lines 91–105</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/tts_service.py#L91-L105" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="91" class="">91</span><span data-l="92" class="">92</span><span data-l="93" class="">93</span><span data-l="94" class="">94</span><span data-l="95" class="">95</span><span data-l="96" class="">96</span><span data-l="97" class="">97</span><span data-l="98" class="">98</span><span data-l="99" class="">99</span><span data-l="100" class="">100</span><span data-l="101" class="">101</span><span data-l="102" class="">102</span><span data-l="103" class="">103</span><span data-l="104" class="">104</span><span data-l="105" class="">105</span></div><pre class="code"><code class="language-python">class TextAggregationMode(StrEnum):
+    &quot;&quot;&quot;Controls how incoming text is aggregated before TTS synthesis.
+
+    Parameters:
+        SENTENCE: Buffer text until sentence boundaries are detected before synthesis.
+            Produces more natural speech but adds latency (~200-300ms per sentence).
+        TOKEN: Stream text tokens directly to TTS as they arrive.
+            Reduces latency but may affect speech quality depending on the TTS provider.
+    &quot;&quot;&quot;
+
+    SENTENCE = &quot;sentence&quot;
+    TOKEN = &quot;token&quot;
+
+    def __str__(self):
+        return self.value</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="2"><span class="ln">L95–96</span>Default: wait for a sentence boundary (more natural, ~200–300 ms latency per sentence).</li><li data-idx="6" data-n="2"><span class="ln">L97–98</span>Stream tokens directly (faster, may sound worse).</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/tts_service.py</span> · <b>TTSService.run_tts</b><span class="r">lines 821–840</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/tts_service.py#L821-L840" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="821" class="">821</span><span data-l="822" class="">822</span><span data-l="823" class="skip">823-838</span><span data-l="839" class="">839</span><span data-l="840" class="">840</span></div><pre class="code"><code class="language-python">    @abstractmethod
+    async def run_tts(self, text: str, context_id: str) -&gt; AsyncGenerator[Frame | None, None]:
+        # 📄 docstring hidden (lines 823-838), see repo
+        raise NotImplementedError
+        yield  # pragma: no cover</code></pre></div><div class="notes"><ol><li data-idx="1" data-n="1"><span class="ln">L822</span>⭐ Provider contract: text in, audio frames out, tagged with a context id (one utterance).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/tts_service.py</span> · <b>TTSService.process_frame</b><span class="r">lines 1168–1220</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/tts_service.py#L1168-L1220" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1168" class="">1168</span><span data-l="1169" class="skip">1169-1177</span><span data-l="1178" class="">1178</span><span data-l="1179" class="">1179</span><span data-l="1180" class="">1180</span><span data-l="1181" class="">1181</span><span data-l="1182" class="">1182</span><span data-l="1183" class="">1183</span><span data-l="1184" class="">1184</span><span data-l="1185" class="">1185</span><span data-l="1186" class="">1186</span><span data-l="1187" class="">1187</span><span data-l="1188" class="">1188</span><span data-l="1189" class="">1189</span><span data-l="1190" class="">1190</span><span data-l="1191" class="">1191</span><span data-l="1192" class="">1192</span><span data-l="1193" class="">1193</span><span data-l="1194" class="">1194</span><span data-l="1195" class="">1195</span><span data-l="1196" class="">1196</span><span data-l="1197" class="">1197</span><span data-l="1198" class="">1198</span><span data-l="1199" class="">1199</span><span data-l="1200" class="">1200</span><span data-l="1201" class="">1201</span><span data-l="1202" class="">1202</span><span data-l="1203" class="">1203</span><span data-l="1204" class="">1204</span><span data-l="1205" class="">1205</span><span data-l="1206" class="">1206</span><span data-l="1207" class="">1207</span><span data-l="1208" class="">1208</span><span data-l="1209" class="">1209</span><span data-l="1210" class="">1210</span><span data-l="1211" class="">1211</span><span data-l="1212" class="">1212</span><span data-l="1213" class="">1213</span><span data-l="1214" class="">1214</span><span data-l="1215" class="">1215</span><span data-l="1216" class="">1216</span><span data-l="1217" class="">1217</span><span data-l="1218" class="">1218</span><span data-l="1219" class="">1219</span><span data-l="1220" class="">1220</span></div><pre class="code"><code class="language-python">    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 1169-1177), see repo
+        await super().process_frame(frame, direction)
+
+        # A reply that isn&#x27;t spoken is queued behind the audio still playing, so
+        # it comes out after that audio, its start, sentences and end in order.
+        if isinstance(frame, LLMFullResponseStartFrame) and frame.skip_tts:
+            await self._audio_context_manager.put_frame(frame)
+        elif isinstance(frame, LLMTextFrame) and frame.skip_tts:
+            await self._handle_skipped_llm_text(frame)
+        elif isinstance(frame, LLMFullResponseEndFrame) and frame.skip_tts:
+            await self._handle_skipped_llm_response_end(frame)
+        elif isinstance(frame, TextFrame) and frame.skip_tts:
+            await self.push_frame(frame, direction)
+        elif isinstance(frame, AggregatedTextFrame):
+            await self._handle_aggregated_text(frame)
+        elif (
+            isinstance(frame, TextFrame)
+            and not isinstance(frame, InterimTranscriptionFrame)
+            and not isinstance(frame, TranscriptionFrame)
+            and not isinstance(frame, EagerTranscriptionFrame)
+        ):
+            await self.start_text_aggregation_metrics()
+            await self._handle_text(frame)
+        elif isinstance(frame, InterruptionFrame):
+            await self._handle_interruption(frame, direction)
+            await self.push_frame(frame, direction)
+        elif isinstance(frame, LLMFullResponseStartFrame):
+            await self._handle_llm_response_start(frame)
+        elif isinstance(frame, (LLMFullResponseEndFrame, EndFrame)):
+            await self._handle_llm_response_end(frame, direction)
+        elif isinstance(frame, TTSSpeakFrame):
+            await self._handle_tts_speak(frame)
+        elif isinstance(frame, TTSUpdateSettingsFrame):
+            await self._handle_update_settings(frame, direction)
+        else:
+            if direction == FrameDirection.DOWNSTREAM and not isinstance(frame, SystemFrame):
+                # Queue non-system downstream frames behind the audio contexts so they
+                # are emitted in the same order they arrive relative to any audio contexts that
+                # are already queued (e.g. a FooFrame sent right after a TTSSpeakFrame must
+                # not overtake the TTSStartedFrame / TTSAudioRawFrame / TTSStoppedFrame
+                # sequence from that speak frame).
+                await self._audio_context_manager.put_frame(frame)
+            else:
+                await self.push_frame(frame, direction)</code></pre></div><div class="notes"><ol><li data-idx="6" data-n="7"><span class="ln">L1182–1188</span>Text marked <code>skip_tts</code> isn't spoken but stays in order.</li><li data-idx="14" data-n="2"><span class="ln">L1190–1191</span>Already aggregated text → speak.</li><li data-idx="18" data-n="6"><span class="ln">L1194–1199</span>Any other TextFrame (but not transcriptions!) → aggregate → speak.</li><li data-idx="24" data-n="3"><span class="ln">L1200–1202</span>Interruption: stop current audio contexts, then forward.</li><li data-idx="27" data-n="2"><span class="ln">L1203–1204</span>LLM response starting.</li><li data-idx="29" data-n="2"><span class="ln">L1205–1206</span>Response ended → flush remaining text.</li><li data-idx="31" data-n="2"><span class="ln">L1207–1208</span>"Say exactly this".</li><li data-idx="33" data-n="2"><span class="ln">L1209–1210</span>Runtime settings (voice, model…).</li><li data-idx="36" data-n="8"><span class="ln">L1212–1219</span>Other downstream frames queue behind audio so ordering is kept.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>LLMService</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/llm_service.py</span><span class="r">lines 267–289</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/llm_service.py#L267-L289" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="267" class="">267</span><span data-l="268" class="">268</span><span data-l="269" class="">269</span><span data-l="270" class="">270</span><span data-l="271" class="">271</span><span data-l="272" class="">272</span><span data-l="273" class="">273</span><span data-l="274" class="">274</span><span data-l="275" class="">275</span><span data-l="276" class="">276</span><span data-l="277" class="">277</span><span data-l="278" class="">278</span><span data-l="279" class="">279</span><span data-l="280" class="">280</span><span data-l="281" class="">281</span><span data-l="282" class="">282</span><span data-l="283" class="">283</span><span data-l="284" class="">284</span><span data-l="285" class="">285</span><span data-l="286" class="">286</span><span data-l="287" class="">287</span><span data-l="288" class="">288</span><span data-l="289" class="">289</span></div><pre class="code"><code class="language-python">class LLMService(AIService, Generic[TAdapter]):
+    &quot;&quot;&quot;Base class for all LLM services.
+
+    Handles function calling registration and execution with support for both
+    parallel and sequential execution modes. Provides event handlers for
+    completion timeouts and function call lifecycle events.
+
+    LLM extensions (:class:`~pipecat.services.base_llm_extension.BaseLLMExtension`)
+    are pluggable features or behaviors of the service. An application
+    attaches its own with ``extensions=``, a component that has the service
+    in hand with :meth:`add_extension`, and a settings update with
+    ``extensions`` in its delta. Each can add to the system instruction,
+    watch the frames the service processes, filter what the service pushes,
+    and push frames of its own.
+
+    The service supports the following event handlers:
+
+    - on_completion_timeout: Called when an LLM completion timeout occurs
+    - on_function_calls_started: Called when function calls are received and
+      execution is about to start. Built-in tools (e.g. a ``cancel_&lt;name&gt;`` tool)
+      are excluded from this event.
+    - on_function_calls_cancelled: Called after one or more async tool calls are
+      cancelled.</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L267</span>Generic over an adapter (converts LLMContext to the provider's format).</li><li data-idx="3" data-n="3"><span class="ln">L270–272</span>Function calling (parallel or sequential), timeouts, function-call events.</li><li data-idx="7" data-n="7"><span class="ln">L274–280</span>Pluggable extensions can add to the system prompt, watch and filter frames.</li><li data-idx="17" data-n="6"><span class="ln">L284–289</span>Events.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbt">Base process_frame (the provider subclass then runs the completion)</div><div class="cbh"><span class="f">src/pipecat/services/llm_service.py</span> · <b>LLMService.process_frame</b><span class="r">lines 1143–1208</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/llm_service.py#L1143-L1208" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1143" class="">1143</span><span data-l="1144" class="skip">1144-1149</span><span data-l="1150" class="">1150</span><span data-l="1151" class="">1151</span><span data-l="1152" class="">1152</span><span data-l="1153" class="">1153</span><span data-l="1154" class="">1154</span><span data-l="1155" class="">1155</span><span data-l="1156" class="">1156</span><span data-l="1157" class="">1157</span><span data-l="1158" class="">1158</span><span data-l="1159" class="">1159</span><span data-l="1160" class="">1160</span><span data-l="1161" class="">1161</span><span data-l="1162" class="">1162</span><span data-l="1163" class="">1163</span><span data-l="1164" class="">1164</span><span data-l="1165" class="">1165</span><span data-l="1166" class="">1166</span><span data-l="1167" class="">1167</span><span data-l="1168" class="">1168</span><span data-l="1169" class="">1169</span><span data-l="1170" class="">1170</span><span data-l="1171" class="">1171</span><span data-l="1172" class="">1172</span><span data-l="1173" class="">1173</span><span data-l="1174" class="">1174</span><span data-l="1175" class="">1175</span><span data-l="1176" class="">1176</span><span data-l="1177" class="">1177</span><span data-l="1178" class="">1178</span><span data-l="1179" class="">1179</span><span data-l="1180" class="">1180</span><span data-l="1181" class="">1181</span><span data-l="1182" class="">1182</span><span data-l="1183" class="">1183</span><span data-l="1184" class="">1184</span><span data-l="1185" class="">1185</span><span data-l="1186" class="">1186</span><span data-l="1187" class="">1187</span><span data-l="1188" class="">1188</span><span data-l="1189" class="">1189</span><span data-l="1190" class="">1190</span><span data-l="1191" class="">1191</span><span data-l="1192" class="">1192</span><span data-l="1193" class="">1193</span><span data-l="1194" class="">1194</span><span data-l="1195" class="">1195</span><span data-l="1196" class="">1196</span><span data-l="1197" class="">1197</span><span data-l="1198" class="">1198</span><span data-l="1199" class="">1199</span><span data-l="1200" class="">1200</span><span data-l="1201" class="">1201</span><span data-l="1202" class="">1202</span><span data-l="1203" class="">1203</span><span data-l="1204" class="">1204</span><span data-l="1205" class="">1205</span><span data-l="1206" class="">1206</span><span data-l="1207" class="">1207</span><span data-l="1208" class="">1208</span></div><pre class="code"><code class="language-python">    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 1144-1149), see repo
+        await super().process_frame(frame, direction)
+
+        if isinstance(frame, ServiceMetadataFrame):
+            self._metadata_frames[type(frame)] = frame
+        # The extensions are layers around the service, and an incoming frame
+        # goes through them from the outside in: the one &quot;farthest&quot; from the
+        # service processes it first. Each one has then seen the frame before
+        # it filters anything produced in reaction to it.
+        for extension in reversed(self._extensions):
+            await extension.process_frame(frame, direction)
+
+        if isinstance(frame, InterruptionFrame):
+            await self._handle_interruptions(frame)
+        elif isinstance(frame, UserTurnResponseCancelFrame):
+            await self._handle_user_turn_response_cancel(frame)
+        elif isinstance(frame, LLMConfigureOutputFrame):
+            self._skip_tts = frame.skip_tts
+        elif isinstance(frame, LLMUpdateSettingsFrame):
+            if frame.service is not None and frame.service is not self:
+                await self.push_frame(frame, direction)
+            elif frame.delta is not None:
+                await self._update_settings(frame.delta)
+            elif frame.settings:
+                # Backward-compatible path: convert legacy dict to settings object.
+                warn_deprecated(
+                    &quot;`LLMUpdateSettingsFrame(settings={...})` is deprecated since 0.0.104 and &quot;
+                    &quot;will be removed in 2.0.0. Use &quot;
+                    &quot;`LLMUpdateSettingsFrame(delta=LLMSettings(...))` instead.&quot;,
+                    stacklevel=2,
+                )
+                delta = type(self._settings).from_mapping(frame.settings)
+                await self._update_settings(delta)
+        elif isinstance(frame, LLMContextSummaryRequestFrame):
+            await self._handle_summary_request(frame)
+        elif isinstance(frame, TTSMetadataFrame) and self._expressive:
+            self._handle_tts_metadata(frame)
+        elif isinstance(frame, PerceptionMetadataFrame) and self._expressive:
+            self._perception = frame.perception
+            self._compose_system_instruction()
+        elif isinstance(frame, ExpressionMetadataFrame) and self._expressive:
+            self._tagged_after_llm = True
+            self._compose_system_instruction()
+
+        if isinstance(frame, LLMContextFrame):
+            # Runs before the subclass starts the completion, so the gate knows
+            # what this inference answers before any of its frames arrive.
+            self._speculation_gate.begin_speculation(frame.speculation)
+
+            # Sync the registered handlers with the tools advertised in the
+            # context: register any newly advertised handler, drop the ones we
+            # auto-registered that are no longer advertised. The context carries
+            # the current tool set on every inference, so this is the single place
+            # tool changes take effect for text LLMs.
+            #
+            # Realtime (speech-to-speech) services run continuously and don&#x27;t get a
+            # fresh context frame per turn, so they additionally call
+            # _sync_registered_tool_handlers on their own LLMSetToolsFrame
+            # handling.
+            self._sync_registered_tool_handlers(frame.context.tools)</code></pre></div><div class="notes"><ol><li data-idx="10" data-n="2"><span class="ln">L1158–1159</span>Extensions see each frame first (outermost first).</li><li data-idx="13" data-n="2"><span class="ln">L1161–1162</span>Interruption → cancel the in-flight response / function calls.</li><li data-idx="19" data-n="15"><span class="ln">L1167–1181</span>Runtime settings.</li><li data-idx="45" data-n="1"><span class="ln">L1193</span>When a context arrives…</li><li data-idx="60" data-n="1"><span class="ln">L1208</span>…sync registered tool handlers with the tools in the context.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/openai/base_llm.py</span> · <b>BaseOpenAILLMService.process_frame</b><span class="r">lines 704–760</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/openai/base_llm.py#L704-L760" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="704" class="">704</span><span data-l="705" class="skip">705-712</span><span data-l="713" class="">713</span><span data-l="714" class="">714</span><span data-l="715" class="">715</span><span data-l="716" class="">716</span><span data-l="717" class="">717</span><span data-l="718" class="">718</span><span data-l="719" class="">719</span><span data-l="720" class="">720</span><span data-l="721" class="">721</span><span data-l="722" class="">722</span><span data-l="723" class="">723</span><span data-l="724" class="">724</span><span data-l="725" class="">725</span><span data-l="726" class="">726</span><span data-l="727" class="">727</span><span data-l="728" class="">728</span><span data-l="729" class="">729</span><span data-l="730" class="">730</span><span data-l="731" class="">731</span><span data-l="732" class="">732</span><span data-l="733" class="">733</span><span data-l="734" class="">734</span><span data-l="735" class="">735</span><span data-l="736" class="">736</span><span data-l="737" class="">737</span><span data-l="738" class="">738</span><span data-l="739" class="">739</span><span data-l="740" class="">740</span><span data-l="741" class="">741</span><span data-l="742" class="">742</span><span data-l="743" class="">743</span><span data-l="744" class="">744</span><span data-l="745" class="">745</span><span data-l="746" class="">746</span><span data-l="747" class="">747</span><span data-l="748" class="">748</span><span data-l="749" class="">749</span><span data-l="750" class="">750</span><span data-l="751" class="">751</span><span data-l="752" class="">752</span><span data-l="753" class="">753</span><span data-l="754" class="">754</span><span data-l="755" class="">755</span><span data-l="756" class="">756</span><span data-l="757" class="">757</span><span data-l="758" class="">758</span><span data-l="759" class="">759</span><span data-l="760" class="">760</span></div><pre class="code"><code class="language-python">    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 705-712), see repo
+        await super().process_frame(frame, direction)
+
+        if isinstance(frame, LLMContextFrame):
+            try:
+                await self.push_frame(LLMFullResponseStartFrame())
+                await self.start_processing_metrics()
+                await self._process_context(frame.context)
+            except TIMEOUT_EXCEPTIONS as e:
+                await self._call_event_handler(&quot;on_completion_timeout&quot;)
+                await self.push_error(error_msg=&quot;LLM completion timeout&quot;, exception=e)
+            except LLMContextConversionError as e:
+                await self.push_error(error_msg=str(e), exception=e)
+                # A conversion failure (e.g. an unsupported file MIME type, corrupt
+                # base64 data) can&#x27;t reach the API at all, but is just as much
+                # evidence of an invalid file as a rejection from OpenAI itself, so
+                # it gets the same best-effort cleanup.
+                frame.context.remove_invalid_file_message()
+            except Exception as e:
+                # Only the payload-shaped errors (bad request, unprocessable
+                # content, payload too large — the latter has no dedicated
+                # OpenAI exception class, so match its status code) are
+                # grounds to remove a pending file message on a best-effort
+                # basis. The rest of the 4xx range — auth, permissions,
+                # not-found, rate limiting — says nothing about whether our
+                # request (or its file) was bad, and removing the file there
+                # would discard it for no benefit: the file isn&#x27;t what needs
+                # fixing before the next retry can succeed. When a message is
+                # removed as a result of this error, the fault lay in
+                # application-supplied content and the context is repaired, so
+                # the error is pushed as APPLICATION instead of letting the
+                # rejection classify as permanent and cost the service its
+                # usability. A content-filter rejection keeps its own category
+                # even when a file is removed, since no response is coming.
+                removed = (
+                    isinstance(e, (BadRequestError, UnprocessableEntityError))
+                    or (isinstance(e, APIStatusError) and e.status_code == 413)
+                ) and frame.context.remove_invalid_file_message()
+                await self.push_error(
+                    error_msg=f&quot;Error during completion: {e}&quot;,
+                    exception=e,
+                    category=classify_openai_error(e)
+                    or (ErrorCategory.APPLICATION if removed else None),
+                )
+            finally:
+                await self.stop_processing_metrics()
+                await self.push_frame(LLMFullResponseEndFrame())
+        else:
+            await self.push_frame(frame, direction)</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="1"><span class="ln">L715</span>⭐ This is where inference starts (OpenAI-compatible base, which Sarvam inherits).</li><li data-idx="6" data-n="1"><span class="ln">L717</span>Bracket start.</li><li data-idx="8" data-n="1"><span class="ln">L719</span>Stream the completion → LLMTextFrames / function calls.</li><li data-idx="9" data-n="3"><span class="ln">L720–722</span>Timeout → <code>on_completion_timeout</code> + error.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/services/llm_service.py</span> · <b>LLMService.register_function</b><span class="r">lines 1410–1485</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/services/llm_service.py#L1410-L1485" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1410" class="">1410</span><span data-l="1411" class="">1411</span><span data-l="1412" class="">1412</span><span data-l="1413" class="">1413</span><span data-l="1414" class="">1414</span><span data-l="1415" class="">1415</span><span data-l="1416" class="">1416</span><span data-l="1417" class="">1417</span><span data-l="1418" class="">1418</span><span data-l="1419" class="skip">1419-1456</span><span data-l="1457" class="">1457</span><span data-l="1458" class="">1458</span><span data-l="1459" class="">1459</span><span data-l="1460" class="">1460</span><span data-l="1461" class="">1461</span><span data-l="1462" class="">1462</span><span data-l="1463" class="">1463</span><span data-l="1464" class="">1464</span><span data-l="1465" class="">1465</span><span data-l="1466" class="">1466</span><span data-l="1467" class="">1467</span><span data-l="1468" class="">1468</span><span data-l="1469" class="">1469</span><span data-l="1470" class="">1470</span><span data-l="1471" class="">1471</span><span data-l="1472" class="">1472</span><span data-l="1473" class="">1473</span><span data-l="1474" class="">1474</span><span data-l="1475" class="">1475</span><span data-l="1476" class="">1476</span><span data-l="1477" class="">1477</span><span data-l="1478" class="">1478</span><span data-l="1479" class="">1479</span><span data-l="1480" class="">1480</span><span data-l="1481" class="">1481</span><span data-l="1482" class="">1482</span><span data-l="1483" class="">1483</span><span data-l="1484" class="">1484</span><span data-l="1485" class="">1485</span></div><pre class="code"><code class="language-python">    def register_function(
+        self,
+        function_name: str | None,
+        handler: Any,
+        *,
+        cancel_on_interruption: bool | None = None,
+        timeout_secs: float | None = None,
+        cancellable_by_llm: bool | None = None,
+    ):
+        # 📄 docstring hidden (lines 1419-1456), see repo
+        if function_name in self._extension_tool_names:
+            raise ValueError(
+                f&quot;&#x27;{function_name}&#x27; is a reserved built-in tool name and cannot be &quot;
+                &quot;registered by user code.&quot;
+            )
+        # Explicitly registering a handler clears any standalone-unregister
+        # suppression for its name.
+        self._explicitly_unregistered_function_names.discard(function_name)
+        # Registering a function with the function_name set to None will run
+        # that handler for all functions
+        resolved_cancel_on_interruption = self._resolve_tool_option(
+            function_name,
+            cancel_on_interruption,
+            handler,
+            &quot;_pipecat_cancel_on_interruption&quot;,
+            default=True,
+        )
+        self._functions[function_name] = FunctionCallRegistryItem(
+            function_name=function_name,
+            handler=handler,
+            cancel_on_interruption=resolved_cancel_on_interruption,
+            timeout_secs=self._resolve_tool_option(
+                function_name, timeout_secs, handler, &quot;_pipecat_timeout_secs&quot;, default=None
+            ),
+            cancellable_by_llm=self._resolve_cancellable_by_llm(
+                function_name, cancellable_by_llm, handler, resolved_cancel_on_interruption
+            ),
+        )
+        self._record_tool_cleanup(handler)</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L1410</span>Register a tool handler: <code>llm.register_function("get_weather", handler)</code>.</li><li data-idx="5" data-n="3"><span class="ln">L1415–1417</span>Options: cancel on interruption, timeout, whether the LLM can cancel it.</li><li data-idx="10" data-n="4"><span class="ln">L1457–1460</span>Built-in names are reserved.</li><li data-idx="27" data-n="11"><span class="ln">L1474–1484</span>Store it in the registry.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="call tip"><span class="h">✅ Checklist for a new provider (from AGENTS.md):</span>extend the right base → implement the abstract method (<code>run_stt</code>/<code>run_tts</code>/context handling) → handle needed frames → push everything else in the direction it came → push <code>ErrorFrame</code> on failure → add metrics → copy an existing provider's pattern.</div>
+
+<button class="donebtn" id="donebtn" data-id="services">✅ Mark this page as read</button>
+<div class="navpn"><a href="09-transports.html"><small>← Previous</small>🎧 Transports</a><a class="n" href="11-sarvam-provider.html"><small>Next →</small>🇮🇳 Sarvam provider</a></div>
+<footer>Source: <a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f" target="_blank" rel="noopener">github.com/pipecat-ai/pipecat @ 33b076d79a874f56224bd90b13f656179452c99f</a> (committed 2026-12-04T10:03:46-03:00). Code excerpts © Daily, BSD 2-Clause License. Built offline; highlight.js bundled locally (BSD-3-Clause).</footer>
+</main></div><script src="assets/vendor/highlight.min.js"></script><script src="assets/app.js"></script></body></html>

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>examples/getting-started · Pipecat Visual Guide</title>
+<link rel="stylesheet" href="assets/vendor/atom-one-dark.min.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><header class="top"><button class="burger" aria-label="menu">☰</button><a class="brand" href="index.html"><span>Pipecat</span> Visual Guide</a>
+<span class="prog" id="prog"></span><span class="sha" title="33b076d79a874f56224bd90b13f656179452c99f">pipecat-ai/pipecat @ 33b076d</span></header>
+<div class="layout"><nav class="side"><div class="grp">Start</div><a data-id="index" href="index.html" class=""><span class="num">🏠</span>Start here</a><div class="grp">Reading plan</div><a data-id="readme" href="01-readme.html" class=""><span class="num">1</span>README.md</a><a data-id="agents" href="02-agents-md.html" class=""><span class="num">2</span>AGENTS.md</a><a data-id="pipeline" href="03-pipeline.html" class=""><span class="num">3a</span>pipeline.py</a><a data-id="task" href="04-task-and-pipeline-worker.html" class=""><span class="num">3b</span>task.py → PipelineWorker</a><a data-id="runner" href="05-runner-and-worker-runner.html" class=""><span class="num">3c</span>runner.py → WorkerRunner</a><a data-id="workers" href="06-workers.html" class=""><span class="num">3d</span>src/pipecat/workers/</a><a data-id="examples" href="07-examples-getting-started.html" class="cur"><span class="num">4</span>examples/getting-started</a><a data-id="frames" href="08-frames-and-processors.html" class=""><span class="num">5</span>Frames + FrameProcessor</a><a data-id="transports" href="09-transports.html" class=""><span class="num">5b</span>Transports</a><a data-id="services" href="10-services-stt-llm-tts.html" class=""><span class="num">6a</span>Services: STT / LLM / TTS</a><a data-id="sarvam" href="11-sarvam-provider.html" class=""><span class="num">6b</span>Sarvam provider</a><div class="grp">Contribute</div><a data-id="contributing" href="12-contributing.html" class=""><span class="num">🤝</span>Contributing in depth</a><div class="grp">Extras</div><a data-id="videos" href="videos.html" class=""><span class="num">🎬</span>Animations &amp; videos</a></nav><main>
+<div class="crumb">Step 4 · for Praveen</div>
+<h1>🧪 examples/getting-started</h1>
+<div class="meta"><span class="pill">⏱ 30 min</span><span class="pill">📄 examples/getting-started/</span><span class="pill sha">commit 33b076d</span></div>
+<div class="toc" id="toc"></div>
+
+<div class="tldr"><b class="t">TL;DR, 30 SECONDS</b><ul><li>10 tiny bots in <code>examples/getting-started/</code>. We read the 4 from the plan <b>line by line</b>: 01, 02, 06, 06a.</li><li>Every one follows the same recipe: services → <code>Pipeline([...])</code> → <code>PipelineWorker</code> → <code>WorkerRunner</code> → events → <code>run()</code>.</li><li>01 = TTS only · 02 = LLM + TTS · 06 = full voice agent (STT + LLM + TTS) on WebRTC · 06a = same, on your laptop mic/speaker.</li><li>Run (when setup works): <code>uv run python examples/getting-started/01-say-one-thing.py</code>, then open <code>http://localhost:7860/client/</code> (from examples/README.md).</li></ul></div>
+<div class="anim" id="anim-voice-agent"><div class="ah"><b>🎞️ 06-voice-agent.py end to end: connect → greet → listen → answer</b><span class="badge">in-page animation</span><a class="vid" href="videos/voice-agent.mp4" target="_blank">🎬 MP4 version</a></div><div class="stage"></div><div class="cap"></div><div class="ctl"><button class="play">▶ Play</button><button class="prev">◀ Prev</button><button class="next">Next ▶</button><button class="restart">↺ Restart</button><div class="bar"><i></i></div><label style="font-size:13px">speed <select class="speed"><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select></label></div><script type="application/json">{"id": "voice-agent", "title": "06-voice-agent.py end to end: connect \u2192 greet \u2192 listen \u2192 answer", "w": 1000, "h": 360, "stepMs": 3000, "boxes": [{"x": 20, "y": 120, "w": 960, "h": 110, "t": "pipeline = Pipeline([...7 processors...])", "color": "#b197fc"}], "nodes": [{"id": "cl", "label": "\ud83e\uddd1 Browser client", "sub": "localhost:7860/client", "x": 120, "y": 50, "w": 190, "color": "#495057"}, {"id": "app", "label": "on_client_connected", "sub": "event handler", "x": 420, "y": 50, "w": 200, "color": "#a61e4d"}, {"id": "wk", "label": "worker", "sub": "PipelineWorker", "x": 700, "y": 50, "w": 160, "color": "#2f9e44"}, {"id": "in", "label": "input()", "x": 85, "y": 175, "w": 105, "color": "#0c8599"}, {"id": "stt", "label": "stt", "sub": "Deepgram", "x": 220, "y": 175, "w": 105, "color": "#d6336c"}, {"id": "ua", "label": "user_agg", "sub": "VAD + context", "x": 355, "y": 175, "w": 115, "color": "#5c940d"}, {"id": "llm", "label": "llm", "sub": "OpenAI", "x": 495, "y": 175, "w": 105, "color": "#4263eb"}, {"id": "tts", "label": "tts", "sub": "Cartesia", "x": 630, "y": 175, "w": 105, "color": "#e67700"}, {"id": "out", "label": "output()", "x": 765, "y": 175, "w": 105, "color": "#0c8599"}, {"id": "aa", "label": "asst_agg", "sub": "save reply", "x": 905, "y": 175, "w": 115, "color": "#5c940d"}, {"id": "ctx", "label": "LLMContext", "sub": "messages", "x": 500, "y": 300, "w": 160, "color": "#5f3dc4"}], "edges": [["in", "stt"], ["stt", "ua"], ["ua", "llm"], ["llm", "tts"], ["tts", "out"], ["out", "aa"], ["cl", "app"], ["app", "wk"], ["ua", "ctx"], ["aa", "ctx"]], "steps": [{"caption": "<code>run_bot()</code> builds stt, tts, llm, an <code>LLMContext</code> and the aggregator pair, then the 7-step pipeline. Runner: <code>add_workers(worker)</code> \u2192 <code>run()</code>.", "active": ["in", "stt", "ua", "llm", "tts", "out", "aa"]}, {"caption": "StartFrame flows through all processors; the transport waits for a client.", "moves": [{"from": "in", "to": "aa", "label": "StartFrame", "color": "#ffd43b"}]}, {"caption": "Browser connects \u2192 <code>on_client_connected</code>: <code>context.add_message({role: \"developer\", ...})</code>.", "active": ["cl", "app", "ctx"], "moves": [{"from": "cl", "to": "app", "label": "connected", "color": "#d0bfff", "dur": 0.5}, {"from": "app", "to": "ctx", "label": "add_message", "color": "#d0bfff", "d": 0.5, "dur": 0.5}]}, {"caption": "<code>worker.queue_frames([LLMRunFrame()])</code>: it enters at the top and passes input/stt untouched\u2026", "active": ["wk"], "moves": [{"from": "app", "to": "wk", "label": "LLMRunFrame", "color": "#ff9f43", "dur": 0.4}, {"from": "in", "to": "ua", "label": "LLMRunFrame", "color": "#ff9f43", "d": 0.4, "dur": 0.6}]}, {"caption": "\u2026the user aggregator turns <code>LLMRunFrame</code> into an <code>LLMContextFrame</code> (<code>push_context_frame()</code>) \u2192 LLM runs.", "active": ["ua", "llm"], "moves": [{"from": "ua", "to": "llm", "label": "LLMContextFrame", "color": "#d0bfff"}]}, {"caption": "LLM streams <code>LLMTextFrame</code>s; TTS speaks them as audio; output plays them in the browser.", "active": ["llm", "tts", "out"], "moves": [{"from": "llm", "to": "tts", "label": "LLMTextFrame", "color": "#a5d8ff", "dur": 0.4}, {"from": "tts", "to": "out", "label": "TTSAudioRawFrame", "color": "#63e6be", "d": 0.4, "dur": 0.4}, {"from": "out", "to": "cl", "label": "\ud83d\udd0a", "color": "#63e6be", "d": 0.8, "dur": 0.2}]}, {"caption": "The assistant aggregator (after output) records what the bot <b>actually said</b> into the context.", "active": ["aa", "ctx"], "moves": [{"from": "out", "to": "aa", "label": "TTSTextFrame", "color": "#a5d8ff", "dur": 0.5}, {"from": "aa", "to": "ctx", "label": "assistant msg", "color": "#d0bfff", "d": 0.5, "dur": 0.5}]}, {"caption": "User speaks: audio \u2192 STT \u2192 <code>TranscriptionFrame</code>; Silero VAD in the user aggregator decides when the turn ends \u2192 new context frame \u2192 LLM\u2026 the loop repeats.", "active": ["in", "stt", "ua"], "moves": [{"from": "cl", "to": "in", "label": "mic audio", "color": "#63e6be", "dur": 0.3}, {"from": "in", "to": "stt", "label": "InputAudioRawFrame", "color": "#63e6be", "d": 0.3, "dur": 0.3}, {"from": "stt", "to": "ua", "label": "TranscriptionFrame", "color": "#a5d8ff", "d": 0.6, "dur": 0.4}]}, {"caption": "User talks over the bot \u2192 interruption: <code>InterruptionFrame</code> goes both ways, queued bot audio is dropped.", "active": ["ua"], "moves": [{"from": "ua", "to": "out", "label": "InterruptionFrame", "color": "#ff8787"}, {"from": "ua", "to": "in", "label": "InterruptionFrame", "color": "#ff8787", "up": true}]}, {"caption": "Browser disconnects \u2192 <code>on_client_disconnected</code> \u2192 <code>await runner.cancel()</code> \u2192 everything shuts down.", "active": ["cl", "wk"], "moves": [{"from": "cl", "to": "wk", "label": "disconnected \u2192 cancel", "color": "#dee2e6"}]}]}</script></div>
+<h2>01-say-one-thing.py: TTS says hello</h2>
+<div class="cb"><div class="cbh"><span class="f">examples/getting-started/01-say-one-thing.py</span><span class="r">lines 1–79</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/examples/getting-started/01-say-one-thing.py#L1-L79" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1" class="">1</span><span data-l="2" class="">2</span><span data-l="3" class="">3</span><span data-l="4" class="">4</span><span data-l="5" class="">5</span><span data-l="6" class="">6</span><span data-l="7" class="">7</span><span data-l="8" class="">8</span><span data-l="9" class="">9</span><span data-l="10" class="">10</span><span data-l="11" class="">11</span><span data-l="12" class="">12</span><span data-l="13" class="">13</span><span data-l="14" class="">14</span><span data-l="15" class="">15</span><span data-l="16" class="">16</span><span data-l="17" class="">17</span><span data-l="18" class="">18</span><span data-l="19" class="">19</span><span data-l="20" class="">20</span><span data-l="21" class="">21</span><span data-l="22" class="">22</span><span data-l="23" class="">23</span><span data-l="24" class="">24</span><span data-l="25" class="">25</span><span data-l="26" class="">26</span><span data-l="27" class="">27</span><span data-l="28" class="">28</span><span data-l="29" class="">29</span><span data-l="30" class="">30</span><span data-l="31" class="">31</span><span data-l="32" class="">32</span><span data-l="33" class="">33</span><span data-l="34" class="">34</span><span data-l="35" class="">35</span><span data-l="36" class="">36</span><span data-l="37" class="">37</span><span data-l="38" class="">38</span><span data-l="39" class="">39</span><span data-l="40" class="">40</span><span data-l="41" class="">41</span><span data-l="42" class="">42</span><span data-l="43" class="">43</span><span data-l="44" class="">44</span><span data-l="45" class="">45</span><span data-l="46" class="">46</span><span data-l="47" class="">47</span><span data-l="48" class="">48</span><span data-l="49" class="">49</span><span data-l="50" class="">50</span><span data-l="51" class="">51</span><span data-l="52" class="">52</span><span data-l="53" class="">53</span><span data-l="54" class="">54</span><span data-l="55" class="">55</span><span data-l="56" class="">56</span><span data-l="57" class="">57</span><span data-l="58" class="">58</span><span data-l="59" class="">59</span><span data-l="60" class="">60</span><span data-l="61" class="">61</span><span data-l="62" class="">62</span><span data-l="63" class="">63</span><span data-l="64" class="">64</span><span data-l="65" class="">65</span><span data-l="66" class="">66</span><span data-l="67" class="">67</span><span data-l="68" class="">68</span><span data-l="69" class="">69</span><span data-l="70" class="">70</span><span data-l="71" class="skip">71</span><span data-l="72" class="">72</span><span data-l="73" class="">73</span><span data-l="74" class="">74</span><span data-l="75" class="">75</span><span data-l="76" class="">76</span><span data-l="77" class="">77</span><span data-l="78" class="">78</span><span data-l="79" class="">79</span></div><pre class="code"><code class="language-python">#
+# Copyright (c) 2024-2026, Daily
+#
+# SPDX-License-Identifier: BSD 2-Clause License
+#
+
+import os
+
+from dotenv import load_dotenv
+from loguru import logger
+
+from pipecat.evals.transport import EvalTransportParams
+from pipecat.frames.frames import EndFrame, TTSSpeakFrame
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineWorker, ProcessorUnusablePolicy
+from pipecat.runner.types import RunnerArguments
+from pipecat.runner.utils import create_transport
+from pipecat.services.cartesia.tts import CartesiaTTSService
+from pipecat.transports.base_transport import BaseTransport, TransportParams
+from pipecat.transports.daily.transport import DailyParams
+from pipecat.transports.livekit.transport import LiveKitParams
+from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
+from pipecat.workers.runner import WorkerRunner
+
+load_dotenv(override=True)
+
+
+# We use lambdas to defer transport parameter creation until the transport
+# type is selected at runtime.
+transport_params = {
+    &quot;eval&quot;: lambda: EvalTransportParams(
+        audio_in_enabled=True,
+        audio_out_enabled=True,
+    ),
+    &quot;daily&quot;: lambda: DailyParams(audio_out_enabled=True),
+    &quot;livekit&quot;: lambda: LiveKitParams(audio_out_enabled=True),
+    &quot;twilio&quot;: lambda: FastAPIWebsocketParams(audio_out_enabled=True),
+    &quot;webrtc&quot;: lambda: TransportParams(audio_out_enabled=True),
+}
+
+
+async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
+    logger.info(&quot;Starting bot&quot;)
+
+    tts = CartesiaTTSService(
+        api_key=os.environ[&quot;CARTESIA_API_KEY&quot;],
+        settings=CartesiaTTSService.Settings(
+            voice=&quot;86e30c1d-714b-4074-a1f2-1cb6b552fb49&quot;,
+        ),
+    )
+
+    worker = PipelineWorker(
+        Pipeline([tts, transport.output()]),
+        idle_timeout_secs=runner_args.pipeline_idle_timeout_secs,
+        processor_unusable_policy=ProcessorUnusablePolicy.END,
+    )
+
+    runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
+
+    await runner.add_workers(worker)
+
+    # Register an event handler so we can play the audio when the client joins
+    @transport.event_handler(&quot;on_client_connected&quot;)
+    async def on_client_connected(transport, client):
+        await worker.queue_frames([TTSSpeakFrame(&quot;Hello there!&quot;), EndFrame()])
+
+    await runner.run()
+
+
+async def bot(runner_args: RunnerArguments):
+    # 📄 docstring hidden (lines 71), see repo
+    transport = await create_transport(runner_args, transport_params)
+    await run_bot(transport, runner_args)
+
+
+if __name__ == &quot;__main__&quot;:
+    from pipecat.runner.run import main
+
+    main()</code></pre></div><div class="notes"><ol><li data-idx="6" data-n="4"><span class="ln">L7–10</span>Env vars (API keys) via python-dotenv; logging via loguru.</li><li data-idx="11" data-n="1"><span class="ln">L12</span>Eval transport params (used by behavioral evals).</li><li data-idx="12" data-n="1"><span class="ln">L13</span>The two frames we'll send: "say this" and "we're done".</li><li data-idx="13" data-n="1"><span class="ln">L14</span>Page 3.</li><li data-idx="14" data-n="1"><span class="ln">L15</span>Page 4 (the new name for PipelineTask).</li><li data-idx="15" data-n="2"><span class="ln">L16–17</span>Dev runner helpers: parse CLI args, build the chosen transport.</li><li data-idx="17" data-n="1"><span class="ln">L18</span>A TTS provider.</li><li data-idx="18" data-n="4"><span class="ln">L19–22</span>Transport param classes for each supported transport.</li><li data-idx="22" data-n="1"><span class="ln">L23</span>Page 5 (the new name for PipelineRunner).</li><li data-idx="24" data-n="1"><span class="ln">L25</span>Load <code>.env</code> (API keys).</li><li data-idx="29" data-n="9"><span class="ln">L30–38</span>Lambdas = only build params for the transport chosen at runtime (<code>-t daily</code>, webrtc, twilio…). Only audio <b>out</b> is enabled since this bot doesn't listen.</li><li data-idx="41" data-n="1"><span class="ln">L42</span>The bot body.</li><li data-idx="44" data-n="6"><span class="ln">L45–50</span>Create the TTS service with an API key and a voice id.</li><li data-idx="51" data-n="5"><span class="ln">L52–56</span>⭐ The whole pipeline: <code>[tts, transport.output()]</code>. Idle timeout from CLI args; END the session if a processor becomes unusable.</li><li data-idx="57" data-n="1"><span class="ln">L58</span>Runner, with Ctrl+C handling decided by the dev runner.</li><li data-idx="59" data-n="1"><span class="ln">L60</span>Register the worker.</li><li data-idx="62" data-n="3"><span class="ln">L63–65</span>When a client joins: queue <code>TTSSpeakFrame("Hello there!")</code> then <code>EndFrame()</code>. The worker ends after speaking.</li><li data-idx="66" data-n="1"><span class="ln">L67</span>Run until done.</li><li data-idx="69" data-n="4"><span class="ln">L70–73</span>Entry point the dev runner (and Pipecat Cloud) calls: create the transport, then run_bot.</li><li data-idx="75" data-n="4"><span class="ln">L76–79</span><code>pipecat.runner.run.main()</code> parses args, starts a local server, calls <code>bot()</code>.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>02-llm-say-one-thing.py: LLM writes, TTS speaks</h2>
+<p>Same skeleton as 01. Only the differences are explained:</p>
+<div class="cb"><div class="cbh"><span class="f">examples/getting-started/02-llm-say-one-thing.py</span><span class="r">lines 44–78</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/examples/getting-started/02-llm-say-one-thing.py#L44-L78" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="44" class="">44</span><span data-l="45" class="">45</span><span data-l="46" class="">46</span><span data-l="47" class="">47</span><span data-l="48" class="">48</span><span data-l="49" class="">49</span><span data-l="50" class="">50</span><span data-l="51" class="">51</span><span data-l="52" class="">52</span><span data-l="53" class="">53</span><span data-l="54" class="">54</span><span data-l="55" class="">55</span><span data-l="56" class="">56</span><span data-l="57" class="">57</span><span data-l="58" class="">58</span><span data-l="59" class="">59</span><span data-l="60" class="">60</span><span data-l="61" class="">61</span><span data-l="62" class="">62</span><span data-l="63" class="">63</span><span data-l="64" class="">64</span><span data-l="65" class="">65</span><span data-l="66" class="">66</span><span data-l="67" class="">67</span><span data-l="68" class="">68</span><span data-l="69" class="">69</span><span data-l="70" class="">70</span><span data-l="71" class="">71</span><span data-l="72" class="">72</span><span data-l="73" class="">73</span><span data-l="74" class="">74</span><span data-l="75" class="">75</span><span data-l="76" class="">76</span><span data-l="77" class="">77</span><span data-l="78" class="">78</span></div><pre class="code"><code class="language-python">async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
+    logger.info(&quot;Starting bot&quot;)
+
+    tts = CartesiaTTSService(
+        api_key=os.environ[&quot;CARTESIA_API_KEY&quot;],
+        settings=CartesiaTTSService.Settings(
+            voice=&quot;86e30c1d-714b-4074-a1f2-1cb6b552fb49&quot;,
+        ),
+    )
+
+    llm = OpenAILLMService(
+        api_key=os.environ[&quot;OPENAI_API_KEY&quot;],
+        settings=OpenAILLMService.Settings(
+            system_instruction=&quot;You are a helpful assistant in a voice conversation. Your responses will be spoken aloud, so avoid emojis, bullet points, or other formatting that can&#x27;t be spoken. Respond to what the user said in a creative, helpful, and brief way.&quot;,
+        ),
+    )
+
+    worker = PipelineWorker(
+        Pipeline([llm, tts, transport.output()]),
+        idle_timeout_secs=runner_args.pipeline_idle_timeout_secs,
+        processor_unusable_policy=ProcessorUnusablePolicy.END,
+    )
+
+    runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
+
+    await runner.add_workers(worker)
+
+    # Register an event handler so we can play the audio when the client joins
+    @transport.event_handler(&quot;on_client_connected&quot;)
+    async def on_client_connected(transport, client):
+        context = LLMContext()
+        context.add_message({&quot;role&quot;: &quot;developer&quot;, &quot;content&quot;: &quot;Say hello to the world.&quot;})
+        await worker.queue_frames([LLMContextFrame(context), EndFrame()])
+
+    await runner.run()</code></pre></div><div class="notes"><ol><li data-idx="10" data-n="6"><span class="ln">L54–59</span>LLM with a <code>system_instruction</code> tuned for voice (no emojis/bullets: they can't be spoken).</li><li data-idx="18" data-n="1"><span class="ln">L62</span>⭐ LLM → TTS → output. LLM text frames go straight into TTS.</li><li data-idx="30" data-n="1"><span class="ln">L74</span>A conversation context (list of messages).</li><li data-idx="31" data-n="1"><span class="ln">L75</span>Add an instruction message.</li><li data-idx="32" data-n="1"><span class="ln">L76</span>Send the context to the LLM (it runs inference), then end.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>06-voice-agent.py: the full voice agent ⭐</h2>
+<div class="cb"><div class="cbh"><span class="f">examples/getting-started/06-voice-agent.py</span><span class="r">lines 61–126</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/examples/getting-started/06-voice-agent.py#L61-L126" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="61" class="">61</span><span data-l="62" class="">62</span><span data-l="63" class="">63</span><span data-l="64" class="">64</span><span data-l="65" class="">65</span><span data-l="66" class="">66</span><span data-l="67" class="">67</span><span data-l="68" class="">68</span><span data-l="69" class="">69</span><span data-l="70" class="">70</span><span data-l="71" class="">71</span><span data-l="72" class="">72</span><span data-l="73" class="">73</span><span data-l="74" class="">74</span><span data-l="75" class="">75</span><span data-l="76" class="">76</span><span data-l="77" class="">77</span><span data-l="78" class="">78</span><span data-l="79" class="">79</span><span data-l="80" class="">80</span><span data-l="81" class="">81</span><span data-l="82" class="">82</span><span data-l="83" class="">83</span><span data-l="84" class="">84</span><span data-l="85" class="">85</span><span data-l="86" class="">86</span><span data-l="87" class="">87</span><span data-l="88" class="">88</span><span data-l="89" class="">89</span><span data-l="90" class="">90</span><span data-l="91" class="">91</span><span data-l="92" class="">92</span><span data-l="93" class="">93</span><span data-l="94" class="">94</span><span data-l="95" class="">95</span><span data-l="96" class="">96</span><span data-l="97" class="">97</span><span data-l="98" class="">98</span><span data-l="99" class="">99</span><span data-l="100" class="">100</span><span data-l="101" class="">101</span><span data-l="102" class="">102</span><span data-l="103" class="">103</span><span data-l="104" class="">104</span><span data-l="105" class="">105</span><span data-l="106" class="">106</span><span data-l="107" class="">107</span><span data-l="108" class="">108</span><span data-l="109" class="">109</span><span data-l="110" class="">110</span><span data-l="111" class="">111</span><span data-l="112" class="">112</span><span data-l="113" class="">113</span><span data-l="114" class="">114</span><span data-l="115" class="">115</span><span data-l="116" class="">116</span><span data-l="117" class="">117</span><span data-l="118" class="">118</span><span data-l="119" class="">119</span><span data-l="120" class="">120</span><span data-l="121" class="">121</span><span data-l="122" class="">122</span><span data-l="123" class="">123</span><span data-l="124" class="">124</span><span data-l="125" class="">125</span><span data-l="126" class="">126</span></div><pre class="code"><code class="language-python">async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
+    logger.info(&quot;Starting bot&quot;)
+
+    stt = DeepgramSTTService(api_key=os.environ[&quot;DEEPGRAM_API_KEY&quot;])
+
+    tts = CartesiaTTSService(
+        api_key=os.environ[&quot;CARTESIA_API_KEY&quot;],
+        settings=CartesiaTTSService.Settings(
+            voice=&quot;86e30c1d-714b-4074-a1f2-1cb6b552fb49&quot;,
+        ),
+    )
+
+    llm = OpenAILLMService(
+        api_key=os.environ[&quot;OPENAI_API_KEY&quot;],
+        settings=OpenAILLMService.Settings(
+            system_instruction=&quot;You are a helpful assistant in a voice conversation. Your responses will be spoken aloud, so avoid emojis, bullet points, or other formatting that can&#x27;t be spoken. Respond to what the user said in a creative, helpful, and brief way.&quot;,
+        ),
+    )
+
+    context = LLMContext()
+    user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+        context,
+        user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()),
+    )
+
+    pipeline = Pipeline(
+        [
+            transport.input(),  # Transport user input
+            stt,
+            user_aggregator,  # User responses
+            llm,  # LLM
+            tts,  # TTS
+            transport.output(),  # Transport bot output
+            assistant_aggregator,  # Assistant spoken responses
+        ]
+    )
+
+    worker = PipelineWorker(
+        pipeline,
+        params=PipelineParams(
+            enable_metrics=True,
+            enable_usage_metrics=True,
+        ),
+        idle_timeout_secs=runner_args.pipeline_idle_timeout_secs,
+        processor_unusable_policy=ProcessorUnusablePolicy.END,
+    )
+
+    runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
+
+    await runner.add_workers(worker)
+
+    @transport.event_handler(&quot;on_client_connected&quot;)
+    async def on_client_connected(transport, client):
+        logger.info(&quot;Client connected&quot;)
+        # Kick off the conversation.
+        context.add_message(
+            {&quot;role&quot;: &quot;developer&quot;, &quot;content&quot;: &quot;Please introduce yourself to the user.&quot;}
+        )
+        await worker.queue_frames([LLMRunFrame()])
+
+    @transport.event_handler(&quot;on_client_disconnected&quot;)
+    async def on_client_disconnected(transport, client):
+        logger.info(&quot;Client disconnected&quot;)
+        await runner.cancel()
+
+    await runner.run()</code></pre></div><div class="notes"><ol><li data-idx="3" data-n="1"><span class="ln">L64</span>STT: speech → text.</li><li data-idx="5" data-n="6"><span class="ln">L66–71</span>TTS: text → speech.</li><li data-idx="12" data-n="6"><span class="ln">L73–78</span>LLM: thinks.</li><li data-idx="19" data-n="1"><span class="ln">L80</span>Shared conversation memory.</li><li data-idx="20" data-n="4"><span class="ln">L81–84</span>Two processors that keep the context updated: the <b>user</b> one (with Silero VAD, so it knows when you stopped talking) and the <b>assistant</b> one.</li><li data-idx="27" data-n="1"><span class="ln">L88</span>1️⃣ audio in</li><li data-idx="28" data-n="1"><span class="ln">L89</span>2️⃣ transcribe</li><li data-idx="29" data-n="1"><span class="ln">L90</span>3️⃣ collect your turn → LLMContextFrame</li><li data-idx="30" data-n="1"><span class="ln">L91</span>4️⃣ generate reply</li><li data-idx="31" data-n="1"><span class="ln">L92</span>5️⃣ speak it</li><li data-idx="32" data-n="1"><span class="ln">L93</span>6️⃣ audio out</li><li data-idx="33" data-n="1"><span class="ln">L94</span>7️⃣ record what was actually spoken (after output, so interrupted text isn't saved as said)</li><li data-idx="37" data-n="9"><span class="ln">L98–106</span>Metrics + usage metrics on.</li><li data-idx="51" data-n="8"><span class="ln">L112–119</span>On connect: add a developer message and queue <code>LLMRunFrame()</code> → the bot introduces itself.</li><li data-idx="60" data-n="4"><span class="ln">L121–124</span>On disconnect: <code>runner.cancel()</code>.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>06a-voice-agent-local.py: same agent, your laptop's mic &amp; speakers</h2>
+<div class="cb"><div class="cbh"><span class="f">examples/getting-started/06a-voice-agent-local.py</span><span class="r">lines 7–97</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/examples/getting-started/06a-voice-agent-local.py#L7-L97" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="7" class="">7</span><span data-l="8" class="">8</span><span data-l="9" class="">9</span><span data-l="10" class="">10</span><span data-l="11" class="">11</span><span data-l="12" class="">12</span><span data-l="13" class="">13</span><span data-l="14" class="">14</span><span data-l="15" class="">15</span><span data-l="16" class="">16</span><span data-l="17" class="">17</span><span data-l="18" class="">18</span><span data-l="19" class="">19</span><span data-l="20" class="">20</span><span data-l="21" class="">21</span><span data-l="22" class="">22</span><span data-l="23" class="">23</span><span data-l="24" class="">24</span><span data-l="25" class="">25</span><span data-l="26" class="">26</span><span data-l="27" class="">27</span><span data-l="28" class="">28</span><span data-l="29" class="">29</span><span data-l="30" class="">30</span><span data-l="31" class="">31</span><span data-l="32" class="">32</span><span data-l="33" class="">33</span><span data-l="34" class="">34</span><span data-l="35" class="">35</span><span data-l="36" class="">36</span><span data-l="37" class="">37</span><span data-l="38" class="">38</span><span data-l="39" class="">39</span><span data-l="40" class="">40</span><span data-l="41" class="">41</span><span data-l="42" class="">42</span><span data-l="43" class="">43</span><span data-l="44" class="">44</span><span data-l="45" class="">45</span><span data-l="46" class="">46</span><span data-l="47" class="">47</span><span data-l="48" class="">48</span><span data-l="49" class="">49</span><span data-l="50" class="">50</span><span data-l="51" class="">51</span><span data-l="52" class="">52</span><span data-l="53" class="">53</span><span data-l="54" class="">54</span><span data-l="55" class="">55</span><span data-l="56" class="">56</span><span data-l="57" class="">57</span><span data-l="58" class="">58</span><span data-l="59" class="">59</span><span data-l="60" class="">60</span><span data-l="61" class="">61</span><span data-l="62" class="">62</span><span data-l="63" class="">63</span><span data-l="64" class="">64</span><span data-l="65" class="">65</span><span data-l="66" class="">66</span><span data-l="67" class="">67</span><span data-l="68" class="">68</span><span data-l="69" class="">69</span><span data-l="70" class="">70</span><span data-l="71" class="">71</span><span data-l="72" class="">72</span><span data-l="73" class="">73</span><span data-l="74" class="">74</span><span data-l="75" class="">75</span><span data-l="76" class="">76</span><span data-l="77" class="">77</span><span data-l="78" class="">78</span><span data-l="79" class="">79</span><span data-l="80" class="">80</span><span data-l="81" class="">81</span><span data-l="82" class="">82</span><span data-l="83" class="">83</span><span data-l="84" class="">84</span><span data-l="85" class="">85</span><span data-l="86" class="">86</span><span data-l="87" class="">87</span><span data-l="88" class="">88</span><span data-l="89" class="">89</span><span data-l="90" class="">90</span><span data-l="91" class="">91</span><span data-l="92" class="">92</span><span data-l="93" class="">93</span><span data-l="94" class="">94</span><span data-l="95" class="">95</span><span data-l="96" class="">96</span><span data-l="97" class="">97</span></div><pre class="code"><code class="language-python">import asyncio
+import os
+import sys
+
+from dotenv import load_dotenv
+from loguru import logger
+
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.frames.frames import LLMRunFrame
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker, ProcessorUnusablePolicy
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
+from pipecat.services.cartesia.tts import CartesiaTTSService
+from pipecat.services.deepgram.stt import DeepgramSTTService
+from pipecat.services.openai.llm import OpenAILLMService
+from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
+from pipecat.workers.runner import WorkerRunner
+
+load_dotenv(override=True)
+
+logger.remove(0)
+logger.add(sys.stderr, level=&quot;DEBUG&quot;)
+
+
+async def main():
+    transport = LocalAudioTransport(
+        LocalAudioTransportParams(
+            audio_in_enabled=True,
+            audio_out_enabled=True,
+        )
+    )
+
+    stt = DeepgramSTTService(api_key=os.environ[&quot;DEEPGRAM_API_KEY&quot;])
+
+    tts = CartesiaTTSService(
+        api_key=os.environ[&quot;CARTESIA_API_KEY&quot;],
+        settings=CartesiaTTSService.Settings(
+            voice=&quot;86e30c1d-714b-4074-a1f2-1cb6b552fb49&quot;,
+        ),
+    )
+
+    llm = OpenAILLMService(
+        api_key=os.environ[&quot;OPENAI_API_KEY&quot;],
+        settings=OpenAILLMService.Settings(
+            system_instruction=&quot;You are a helpful assistant in a voice conversation. Your responses will be spoken aloud, so avoid emojis, bullet points, or other formatting that can&#x27;t be spoken. Respond to what the user said in a creative, helpful, and brief way.&quot;,
+        ),
+    )
+
+    context = LLMContext()
+    user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+        context,
+        user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()),
+    )
+
+    pipeline = Pipeline(
+        [
+            transport.input(),  # Transport user input
+            stt,
+            user_aggregator,  # User responses
+            llm,  # LLM
+            tts,  # TTS
+            transport.output(),  # Transport bot output
+            assistant_aggregator,  # Assistant spoken responses
+        ]
+    )
+
+    worker = PipelineWorker(
+        pipeline,
+        params=PipelineParams(
+            enable_metrics=True,
+            enable_usage_metrics=True,
+        ),
+        processor_unusable_policy=ProcessorUnusablePolicy.END,
+    )
+
+    runner = WorkerRunner()
+
+    await runner.add_workers(worker)
+
+    context.add_message({&quot;role&quot;: &quot;developer&quot;, &quot;content&quot;: &quot;Please introduce yourself to the user.&quot;})
+    await worker.queue_frames([LLMRunFrame()])
+
+    await runner.run()
+
+
+if __name__ == &quot;__main__&quot;:
+    asyncio.run(main())</code></pre></div><div class="notes"><ol><li data-idx="19" data-n="1"><span class="ln">L26</span>⭐ The difference: <code>LocalAudioTransport</code> (PyAudio). No browser, no dev runner.</li><li data-idx="24" data-n="2"><span class="ln">L31–32</span>Debug-level logging to stderr.</li><li data-idx="28" data-n="1"><span class="ln">L35</span>Plain asyncio entry point.</li><li data-idx="29" data-n="6"><span class="ln">L36–41</span>Audio in and out enabled on your default devices.</li><li data-idx="58" data-n="11"><span class="ln">L65–75</span>Same 7 processors as 06.</li><li data-idx="79" data-n="1"><span class="ln">L86</span>No CLI args here.</li><li data-idx="83" data-n="2"><span class="ln">L90–91</span>No client-connected event locally, so it kicks off immediately.</li><li data-idx="90" data-n="1"><span class="ln">L97</span>Run.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="call warn"><span class="h">⚠️ Gotcha for 06a:</span>Needs the <code>local</code> extra (<code>pyaudio</code>, see <code>pyproject.toml</code>) and the PortAudio system library. The contributor setup uses <code>--no-extra local</code>, so add it, e.g. <code>uv sync --group dev --all-extras --no-extra gstreamer</code> after installing PortAudio (on macOS commonly <code>brew install portaudio</code>). Keys needed: DEEPGRAM_API_KEY, CARTESIA_API_KEY, OPENAI_API_KEY in <code>.env</code>.</div>
+<h2>The other getting-started examples (skim)</h2>
+<table><tr><th>File</th><th>What it shows</th></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/examples/getting-started/01a-local-audio.py" target="_blank" rel="noopener">01a-local-audio.py</a></td><td>Same as 01 but with <code>LocalAudioTransport</code> (your speakers).</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/examples/getting-started/03-still-frame.py" target="_blank" rel="noopener">03-still-frame.py</a></td><td>Image generation (Google) → output an image frame.</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/examples/getting-started/03a-local-still-frame.py" target="_blank" rel="noopener">03a-local-still-frame.py</a></td><td>Same with fal + a local Tk window.</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/examples/getting-started/04-sync-speech-and-image.py" target="_blank" rel="noopener">04-sync-speech-and-image.py</a></td><td><code>SyncParallelPipeline</code>: speak and show images in sync; custom FrameProcessors.</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/examples/getting-started/05-speaking-state.py" target="_blank" rel="noopener">05-speaking-state.py</a></td><td>Show different images while the bot is speaking / listening.</td></tr><tr><td><a href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/examples/getting-started/07-function-calling.py" target="_blank" rel="noopener">07-function-calling.py</a></td><td>Voice agent + LLM function calling (tools).</td></tr></table>
+
+<button class="donebtn" id="donebtn" data-id="examples">✅ Mark this page as read</button>
+<div class="navpn"><a href="06-workers.html"><small>← Previous</small>👷 src/pipecat/workers/</a><a class="n" href="08-frames-and-processors.html"><small>Next →</small>📦 Frames + FrameProcessor</a></div>
+<footer>Source: <a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f" target="_blank" rel="noopener">github.com/pipecat-ai/pipecat @ 33b076d79a874f56224bd90b13f656179452c99f</a> (committed 2026-12-04T10:03:46-03:00). Code excerpts © Daily, BSD 2-Clause License. Built offline; highlight.js bundled locally (BSD-3-Clause).</footer>
+</main></div><script src="assets/vendor/highlight.min.js"></script><script src="assets/app.js"></script></body></html>

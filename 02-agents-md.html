@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AGENTS.md · Pipecat Visual Guide</title>
+<link rel="stylesheet" href="assets/vendor/atom-one-dark.min.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><header class="top"><button class="burger" aria-label="menu">☰</button><a class="brand" href="index.html"><span>Pipecat</span> Visual Guide</a>
+<span class="prog" id="prog"></span><span class="sha" title="33b076d79a874f56224bd90b13f656179452c99f">pipecat-ai/pipecat @ 33b076d</span></header>
+<div class="layout"><nav class="side"><div class="grp">Start</div><a data-id="index" href="index.html" class=""><span class="num">🏠</span>Start here</a><div class="grp">Reading plan</div><a data-id="readme" href="01-readme.html" class=""><span class="num">1</span>README.md</a><a data-id="agents" href="02-agents-md.html" class="cur"><span class="num">2</span>AGENTS.md</a><a data-id="pipeline" href="03-pipeline.html" class=""><span class="num">3a</span>pipeline.py</a><a data-id="task" href="04-task-and-pipeline-worker.html" class=""><span class="num">3b</span>task.py → PipelineWorker</a><a data-id="runner" href="05-runner-and-worker-runner.html" class=""><span class="num">3c</span>runner.py → WorkerRunner</a><a data-id="workers" href="06-workers.html" class=""><span class="num">3d</span>src/pipecat/workers/</a><a data-id="examples" href="07-examples-getting-started.html" class=""><span class="num">4</span>examples/getting-started</a><a data-id="frames" href="08-frames-and-processors.html" class=""><span class="num">5</span>Frames + FrameProcessor</a><a data-id="transports" href="09-transports.html" class=""><span class="num">5b</span>Transports</a><a data-id="services" href="10-services-stt-llm-tts.html" class=""><span class="num">6a</span>Services: STT / LLM / TTS</a><a data-id="sarvam" href="11-sarvam-provider.html" class=""><span class="num">6b</span>Sarvam provider</a><div class="grp">Contribute</div><a data-id="contributing" href="12-contributing.html" class=""><span class="num">🤝</span>Contributing in depth</a><div class="grp">Extras</div><a data-id="videos" href="videos.html" class=""><span class="num">🎬</span>Animations &amp; videos</a></nav><main>
+<div class="crumb">Step 2 · for Praveen</div>
+<h1>🧭 AGENTS.md</h1>
+<div class="meta"><span class="pill">⏱ 15 min</span><span class="pill">📄 AGENTS.md</span><span class="pill">📄 CLAUDE.md</span><span class="pill sha">commit 33b076d</span></div>
+<div class="toc" id="toc"></div>
+
+<div class="tldr"><b class="t">TL;DR, 30 SECONDS</b><ul><li>AGENTS.md is written for AI coding agents, but it's the <b>best architecture summary</b> in the repo ({nlines(P)} lines). <code>CLAUDE.md</code> is just <code>@AGENTS.md</code> (an include).</li><li>Big change to remember: <b>workers replace the old "pipeline task"</b>. <code>PipelineTask</code> → <code>PipelineWorker</code>, <code>PipelineRunner</code> → <code>WorkerRunner</code> (deprecated in 1.3.0, removed in 2.0.0).</li><li>Rules of thumb: keep <code>process_frame</code> fast, use <code>self.create_task()</code>, push errors with <code>push_error</code>, prefer frames over new methods.</li></ul></div>
+<h2>1. Common commands</h2>
+<div class="cb"><div class="cbh"><span class="f">AGENTS.md</span><span class="r">lines 9–51</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/AGENTS.md#L9-L51" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="9" class="">9</span><span data-l="10" class="">10</span><span data-l="11" class="">11</span><span data-l="12" class="">12</span><span data-l="13" class="">13</span><span data-l="14" class="">14</span><span data-l="15" class="">15</span><span data-l="16" class="">16</span><span data-l="17" class="">17</span><span data-l="18" class="">18</span><span data-l="19" class="">19</span><span data-l="20" class="">20</span><span data-l="21" class="">21</span><span data-l="22" class="">22</span><span data-l="23" class="">23</span><span data-l="24" class="">24</span><span data-l="25" class="">25</span><span data-l="26" class="">26</span><span data-l="27" class="">27</span><span data-l="28" class="">28</span><span data-l="29" class="">29</span><span data-l="30" class="">30</span><span data-l="31" class="">31</span><span data-l="32" class="">32</span><span data-l="33" class="">33</span><span data-l="34" class="">34</span><span data-l="35" class="">35</span><span data-l="36" class="">36</span><span data-l="37" class="">37</span><span data-l="38" class="">38</span><span data-l="39" class="">39</span><span data-l="40" class="">40</span><span data-l="41" class="">41</span><span data-l="42" class="">42</span><span data-l="43" class="">43</span><span data-l="44" class="">44</span><span data-l="45" class="">45</span><span data-l="46" class="">46</span><span data-l="47" class="">47</span><span data-l="48" class="">48</span><span data-l="49" class="">49</span><span data-l="50" class="">50</span><span data-l="51" class="">51</span></div><pre class="code"><code class="language-markdown">## Common Commands
+
+```bash
+# Setup development environment
+uv sync --group dev --all-extras --no-extra gstreamer --no-extra local
+
+# Install pre-commit hooks
+uv run pre-commit install
+
+# Run all tests (in parallel, one worker per CPU core; `-n 0` runs them in one process)
+uv run pytest
+
+# Run a single test file
+uv run pytest tests/test_name.py
+
+# Run a specific test
+uv run pytest tests/test_name.py::test_function_name
+
+# Preview changelog
+uv run towncrier build --draft --version Unreleased
+
+# Check changelog fragment names (CI runs this on every PR)
+uv run python scripts/check-changelog-fragments.py
+
+# Run a behavioral eval scenario against a running bot (started with `python bot.py`)
+pipecat eval run scenarios/&lt;name&gt;.yaml --bot-url ws://localhost:7860/ws
+
+# Run the full release-eval suite (spawns bots from a manifest, runs scenarios in parallel)
+pipecat eval suite evals/release/manifest.yaml -p &lt;bot-pattern&gt; -s &lt;scenario&gt;
+
+# Judge saved simulation conversations (&lt;stem&gt;.conversation.json) again, without the bot
+pipecat eval judge scenarios/&lt;name&gt;.yaml -s &lt;scenario&gt; logs/*.conversation.json -o judged.jsonl
+
+# Lint and format check
+uv run ruff check
+uv run ruff format --check
+
+# Update dependencies (after editing pyproject.toml)
+uv lock &amp;&amp; uv sync
+
+# Refresh the Pipecat UI component snapshot vendored into the CLI&#x27;s React client templates
+node scripts/cli/sync-pipecat-ui.mjs
+```</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="1"><span class="ln">L13</span>Same dev setup as the README.</li><li data-idx="9" data-n="2"><span class="ln">L18–19</span>All tests, parallel (one worker per CPU core).</li><li data-idx="16" data-n="1"><span class="ln">L25</span>Run one specific test.</li><li data-idx="19" data-n="1"><span class="ln">L28</span>Preview the changelog built from <code>changelog/</code> fragments.</li><li data-idx="22" data-n="1"><span class="ln">L31</span>CI runs this on every PR, so run it locally before pushing.</li><li data-idx="25" data-n="7"><span class="ln">L34–40</span>Behavioral evals against a running bot. Advanced, skip for now.</li><li data-idx="34" data-n="2"><span class="ln">L43–44</span>Lint + format check (line length 100).</li><li data-idx="38" data-n="1"><span class="ln">L47</span>After editing dependencies in <code>pyproject.toml</code>.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>2. Architecture: the key components</h2>
+<div class="cb"><div class="cbh"><span class="f">AGENTS.md</span><span class="r">lines 55–87</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/AGENTS.md#L55-L87" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="55" class="">55</span><span data-l="56" class="">56</span><span data-l="57" class="">57</span><span data-l="58" class="">58</span><span data-l="59" class="">59</span><span data-l="60" class="">60</span><span data-l="61" class="">61</span><span data-l="62" class="">62</span><span data-l="63" class="">63</span><span data-l="64" class="">64</span><span data-l="65" class="">65</span><span data-l="66" class="">66</span><span data-l="67" class="">67</span><span data-l="68" class="">68</span><span data-l="69" class="">69</span><span data-l="70" class="">70</span><span data-l="71" class="">71</span><span data-l="72" class="">72</span><span data-l="73" class="">73</span><span data-l="74" class="">74</span><span data-l="75" class="">75</span><span data-l="76" class="">76</span><span data-l="77" class="">77</span><span data-l="78" class="">78</span><span data-l="79" class="">79</span><span data-l="80" class="">80</span><span data-l="81" class="">81</span><span data-l="82" class="">82</span><span data-l="83" class="">83</span><span data-l="84" class="">84</span><span data-l="85" class="">85</span><span data-l="86" class="">86</span><span data-l="87" class="">87</span></div><pre class="code"><code class="language-markdown">### Frame-Based Pipeline Processing
+
+All data flows as **Frame** objects through a pipeline of **FrameProcessors**:
+
+```
+[Processor1] → [Processor2] → ... → [ProcessorN]
+```
+
+**Key components:**
+
+- **Frames** (`src/pipecat/frames/frames.py`): Data units (audio, text, video) and control signals. Flow DOWNSTREAM (input→output) or UPSTREAM (acknowledgments/errors).
+
+- **FrameProcessor** (`src/pipecat/processors/frame_processor.py`): Base processing unit. Each processor receives frames, processes them, and pushes results downstream.
+
+- **Pipeline** (`src/pipecat/pipeline/pipeline.py`): Chains processors together.
+
+- **ParallelPipeline** (`src/pipecat/pipeline/parallel_pipeline.py`): Runs multiple pipelines in parallel.
+
+- **Transports** (`src/pipecat/transports/`): Transports are frame processors used for external I/O layer (Daily WebRTC, LiveKit WebRTC, WebSocket, Local). Abstract interface via `BaseTransport`, `BaseInputTransport` and `BaseOutputTransport`.
+
+- **Workers (`src/pipecat/workers/`)**: A **worker** is the top-level runnable unit (it replaces the old &quot;pipeline task&quot;). `BaseWorker` (`src/pipecat/workers/base_worker.py`) is the abstract base: it owns activation, end/cancel, bus subscription, job RPC, and a default `run()` for bus-only workers. `WorkerParams` configures it. Specialized workers live under `src/pipecat/workers/llm/` (`LLMWorker` adds `@tool` collection; `LLMContextWorker` adds an `LLMContext` plus aggregator pair) and `src/pipecat/workers/ui/` (`UIWorker`).
+
+- **Pipeline Worker (`src/pipecat/pipeline/worker.py`)**: `PipelineWorker` is the `BaseWorker` subclass that wraps a user-defined pipeline — the common single-bot case. It sends the first frame, `StartFrame`, so processors know they can start processing and pushing frames, and internally wraps the pipeline with a source processor (before the pipeline) and a sink processor (at the end) used for error handling, worker-level events, heartbeat monitoring, etc. Optional `bridged=` adds bus edge processors so the pipeline can exchange frames with other workers. `PipelineTask` is a deprecated (1.3.0) alias — construct `PipelineWorker` instead.
+
+- **Worker Runner (`src/pipecat/workers/runner.py`)**: `WorkerRunner` is the high-level entry point for executing workers. It owns the shared `WorkerBus` and `WorkerRegistry` and handles signal management (SIGINT/SIGTERM) for graceful shutdown. Register workers with `await runner.add_workers(*workers)`, then `await runner.run()`. By default (`auto_end=True`) the runner ends once every root worker finishes — so a single-pipeline bot ends when its pipeline does; pass `auto_end=False` for long-lived hosts (e.g. a FastAPI server) that add/remove workers across sessions. `PipelineRunner`, and passing a worker directly to `run(worker)`, are deprecated (1.3.0).
+
+- **Services** (`src/pipecat/services/`): 60+ AI provider integrations (STT, TTS, LLM, etc.). Extend base classes: `AIService`, `LLMService`, `STTService`, `TTSService`, `VisionService`.
+
+- **Serializers** (`src/pipecat/serializers/`): Convert frames to/from wire formats for WebSocket transports. `FrameSerializer` base class defines `serialize()` and `deserialize()`. Telephony serializers (Twilio, Plivo, Vonage, Telnyx, Exotel, Genesys) handle provider-specific protocols and audio encoding (e.g., μ-law).
+
+- **RTVI** (`src/pipecat/processors/frameworks/rtvi/`): Real-Time Voice Interface protocol bridging clients and the pipeline. `RTVIProcessor` handles incoming client messages (text input, audio, DTMF keypresses, function call results). `RTVIObserver` converts pipeline frames to outgoing messages: user/bot speaking events, transcriptions, LLM/TTS lifecycle, function calls, metrics, and audio levels. The protocol&#x27;s specification lives in `rtvi/spec/`: a change to what the server sends or accepts goes in `MESSAGES` there too, and a released version&#x27;s wire format never changes — see `rtvi/spec/README.md`.
+
+- **Observers** (`src/pipecat/observers/`): Monitor frame flow without modifying the pipeline. Passed to `PipelineWorker` via the `observers` parameter. Implement `on_process_frame()` and `on_push_frame()` callbacks.</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="5"><span class="ln">L57–61</span>The core sentence of Pipecat. Frames flow through FrameProcessors.</li><li data-idx="10" data-n="1"><span class="ln">L65</span>DOWNSTREAM = input→output. UPSTREAM = acks/errors going back.</li><li data-idx="12" data-n="1"><span class="ln">L67</span>The base unit: receive, process, push.</li><li data-idx="14" data-n="1"><span class="ln">L69</span>Chains processors.</li><li data-idx="18" data-n="1"><span class="ln">L73</span>Processors that talk to the outside world (WebRTC, WebSocket, local audio).</li><li data-idx="20" data-n="1"><span class="ln">L75</span>⭐ <b>The migration note.</b> A worker is the top-level runnable unit and <b>replaces the old "pipeline task"</b>.</li><li data-idx="22" data-n="1"><span class="ln">L77</span><code>PipelineWorker</code> wraps your pipeline, sends <code>StartFrame</code>, adds a source and sink. <code>PipelineTask</code> is a deprecated alias.</li><li data-idx="24" data-n="1"><span class="ln">L79</span><code>WorkerRunner</code>: <code>add_workers(...)</code> then <code>run()</code>. Ends automatically when root workers finish (<code>auto_end=True</code>).</li><li data-idx="26" data-n="1"><span class="ln">L81</span>Base classes to extend: AIService, LLMService, STTService, TTSService, VisionService.</li><li data-idx="32" data-n="1"><span class="ln">L87</span>Watch frames without changing the pipeline (debugging, metrics).</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>3. Workers, bus and jobs (multi-agent)</h2>
+<div class="cb"><div class="cbh"><span class="f">AGENTS.md</span><span class="r">lines 89–101</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/AGENTS.md#L89-L101" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="89" class="">89</span><span data-l="90" class="">90</span><span data-l="91" class="">91</span><span data-l="92" class="">92</span><span data-l="93" class="">93</span><span data-l="94" class="">94</span><span data-l="95" class="">95</span><span data-l="96" class="">96</span><span data-l="97" class="">97</span><span data-l="98" class="">98</span><span data-l="99" class="">99</span><span data-l="100" class="">100</span><span data-l="101" class="">101</span></div><pre class="code"><code class="language-markdown">### Workers, Bus, and Jobs
+
+Beyond the single-pipeline case, Pipecat supports multiple cooperating **workers** coordinated by a shared bus (folded in from the former `pipecat-subagents` package). Terminology note: a &quot;worker&quot; is a runnable unit, &quot;task&quot; now refers only to asyncio tasks, and cross-worker RPC uses &quot;jobs&quot; and &quot;job groups&quot;.
+
+- **Bus** (`src/pipecat/bus/`): `WorkerBus` is the abstract pub/sub message bus; `AsyncQueueBus` (`bus/local/async_queue.py`) is the default in-process implementation, with `PgmqBus` / `RedisBus` (`bus/network/`) for distributed workers. Typed messages live in `bus/messages.py` (a `BusMessage` hierarchy split into normal-priority data messages and high-priority system messages, covering frame transport, worker lifecycle, and job RPC). `BusBridgeProcessor` (`bus/bridge_processor.py`) bridges a pipeline to the bus; `BusSubscriber` is the receive-side mixin.
+
+- **Registry** (`src/pipecat/registry/`): `WorkerRegistry` tracks local and remote workers. The runner manages registration; code uses `watch(name, handler)` (or the `@worker_ready(name=...)` decorator) to be notified when a named worker becomes ready.
+
+- **Jobs** (`src/pipecat/pipeline/job_context.py`, `job_decorator.py`, `worker_ready_decorator.py`): A worker exposes handlers with `@job(name=..., sequential=...)`. A caller opens `async with self.job(worker_name, ...)` (single worker) or `self.job_group(*worker_names, ...)` (fan-out) to send a request and await `JobStatus` results / streamed updates over the bus.
+
+- **LLM tools** (`src/pipecat/workers/llm/tool_decorator.py`): On an `LLMWorker`, methods marked `@tool` are auto-collected and registered with the LLM service (supports `cancel_on_interruption` and `timeout`).
+
+Runnable examples live in `examples/multi-worker/` (local handoff, distributed handoff via pgmq/redis, parallel debate, remote proxy, UI worker).</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="1"><span class="ln">L91</span>Vocabulary: <b>worker</b> = runnable unit, <b>task</b> = only asyncio tasks now, <b>jobs</b> = cross-worker RPC.</li><li data-idx="4" data-n="1"><span class="ln">L93</span>Pub/sub between workers. <code>AsyncQueueBus</code> in-process by default; Redis/PGMQ for distributed.</li><li data-idx="6" data-n="1"><span class="ln">L95</span>Who is ready? <code>watch(name, handler)</code> or <code>@worker_ready</code>.</li><li data-idx="8" data-n="1"><span class="ln">L97</span>Request/response between workers with <code>@job</code> and <code>async with self.job(...)</code>.</li><li data-idx="10" data-n="1"><span class="ln">L99</span><code>@tool</code> methods on an <code>LLMWorker</code> are auto-registered with the LLM.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>4. Important patterns (read twice)</h2>
+<div class="cb"><div class="cbh"><span class="f">AGENTS.md</span><span class="r">lines 103–126</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/AGENTS.md#L103-L126" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="103" class="">103</span><span data-l="104" class="">104</span><span data-l="105" class="">105</span><span data-l="106" class="">106</span><span data-l="107" class="">107</span><span data-l="108" class="">108</span><span data-l="109" class="">109</span><span data-l="110" class="">110</span><span data-l="111" class="">111</span><span data-l="112" class="">112</span><span data-l="113" class="">113</span><span data-l="114" class="">114</span><span data-l="115" class="">115</span><span data-l="116" class="">116</span><span data-l="117" class="">117</span><span data-l="118" class="">118</span><span data-l="119" class="">119</span><span data-l="120" class="">120</span><span data-l="121" class="">121</span><span data-l="122" class="">122</span><span data-l="123" class="">123</span><span data-l="124" class="">124</span><span data-l="125" class="">125</span><span data-l="126" class="">126</span></div><pre class="code"><code class="language-markdown">### Important Patterns
+
+- **Context Aggregation**: `LLMContext` accumulates messages for LLM calls; the aggregators created by `LLMContextAggregatorPair` keep it updated with user and assistant turns
+
+- **Turn Management**: Turn management is done through `LLMUserAggregator` and
+  `LLMAssistantAggregator`, created with `LLMContextAggregatorPair`
+
+- **User turn strategies**: Detection of when the user starts and stops speaking is done via user turn start/stop strategies. They push `UserStartedSpeakingFrame` and `UserStoppedSpeakingFrame` respectively.
+
+- **Interruptions**: Interruptions are usually triggered by a user turn start strategy (e.g. `VADUserTurnStartStrategy`), but any processor can trigger one by calling `await self.broadcast_interruption()`, which broadcasts an `InterruptionFrame` both upstream and downstream. The old `push_interruption_task_frame_and_wait()` is deprecated and delegates to `broadcast_interruption()`.
+
+- **Uninterruptible Frames**: These are frames that will not be removed from internal queues even if there&#x27;s an interruption. Every frame carries an `interruptible` flag, True by default; a frame class such as `EndFrame` or `StopFrame` declares `interruptible: bool = field(default=False, init=False)` to be uninterruptible by default, and setting the flag on a frame before pushing it decides for that frame alone. A frame that must act after the bot speaks, such as a transfer, needs `interruptible = False` on both it and the `TTSSpeakFrame` before it, so the user talking over the bot can&#x27;t drop either one.
+
+- **Frames are the primary public interface**: Some classes have public methods that do the same work as a frame. When the frame gets the job done, prefer it, and don&#x27;t add a new method that duplicates it. Use the method only when the work has to happen outside the frame order: a method acts at once, ahead of frames already queued. A method that duplicates a frame says so in its docstring and names the frame.
+
+- **Events**: Most classes in Pipecat have `BaseObject` as the very base class. `BaseObject` has support for events. Events can run in the background in an async task (default) or synchronously (`sync=True`) if we want immediate action. Synchronous event handlers need to execute fast.
+
+- **Async Task Management**: Always use `self.create_task(coroutine, name)` instead of raw `asyncio.create_task()`. The `TaskManager` automatically tracks tasks and cleans them up on processor shutdown. Use `await self.cancel_task(task, timeout)` for cancellation.
+
+- **Keep `process_frame` fast**: a processor handles one frame at a time, so whatever `process_frame` is doing, every other frame arriving at that processor waits, and everything behind the processor in the pipeline waits with them. System frames jump the queue (`StartFrame` first, then `SystemFrame`, then the rest) but cannot interrupt a call in progress. Never do slow work inside `process_frame` (model inference, a blocking call, a long await): hand it to a task created with `self.create_task()` and push the result when it is ready. `SegmentedSTTService` transcribes each speech segment in a background task for this reason; transcribing inline held the input audio frames behind it, so a VAD downstream could not analyze them until it finished.
+
+- **Error Handling**: Use `await self.push_error(msg, exception, fatal)` to push errors upstream. Services should use `fatal=False` (the default) so application code can handle errors and take action (e.g. switch to another service).
+
+- **Accessing the worker**: Reach the running worker via the `pipeline_worker` property on `FrameProcessor` and the `pipeline_worker` field on `FunctionCallParams`. Both are required once the processor is set up (the property raises if accessed before setup). The old `pipeline_task` accessor is deprecated (1.3.0).</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="1"><span class="ln">L105</span><code>LLMContext</code> holds the conversation; the aggregator pair keeps it updated.</li><li data-idx="7" data-n="1"><span class="ln">L110</span>Who's speaking? Strategies push <code>UserStartedSpeakingFrame</code>/<code>UserStoppedSpeakingFrame</code>.</li><li data-idx="9" data-n="1"><span class="ln">L112</span>User talks over the bot → <code>broadcast_interruption()</code> sends <code>InterruptionFrame</code> both ways.</li><li data-idx="11" data-n="1"><span class="ln">L114</span><code>interruptible</code> flag; <code>EndFrame</code>/<code>StopFrame</code> default to False so they're never dropped.</li><li data-idx="13" data-n="1"><span class="ln">L116</span>Design rule: prefer a frame to a new method.</li><li data-idx="15" data-n="1"><span class="ln">L118</span><code>BaseObject</code> gives every class <code>event_handler</code> support.</li><li data-idx="17" data-n="1"><span class="ln">L120</span>Use <code>self.create_task()</code>, never raw <code>asyncio.create_task()</code>.</li><li data-idx="19" data-n="1"><span class="ln">L122</span>⭐ One frame at a time per processor. Slow work = everything behind waits. Offload to a task.</li><li data-idx="21" data-n="1"><span class="ln">L124</span><code>await self.push_error(...)</code>; services use non-fatal errors.</li><li data-idx="23" data-n="1"><span class="ln">L126</span><code>self.pipeline_worker</code> (old <code>pipeline_task</code> is deprecated).</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>5. Key directories</h2>
+<div class="cb"><div class="cbh"><span class="f">AGENTS.md</span><span class="r">lines 128–149</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/AGENTS.md#L128-L149" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody full"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="128" class="">128</span><span data-l="129" class="">129</span><span data-l="130" class="">130</span><span data-l="131" class="">131</span><span data-l="132" class="">132</span><span data-l="133" class="">133</span><span data-l="134" class="">134</span><span data-l="135" class="">135</span><span data-l="136" class="">136</span><span data-l="137" class="">137</span><span data-l="138" class="">138</span><span data-l="139" class="">139</span><span data-l="140" class="">140</span><span data-l="141" class="">141</span><span data-l="142" class="">142</span><span data-l="143" class="">143</span><span data-l="144" class="">144</span><span data-l="145" class="">145</span><span data-l="146" class="">146</span><span data-l="147" class="">147</span><span data-l="148" class="">148</span><span data-l="149" class="">149</span></div><pre class="code"><code class="language-markdown">### Key Directories
+
+| Directory                  | Purpose                                            |
+| -------------------------- | -------------------------------------------------- |
+| `src/pipecat/frames/`      | Frame definitions (100+ types)                     |
+| `src/pipecat/processors/`  | FrameProcessor base + aggregators, filters, audio  |
+| `src/pipecat/pipeline/`    | Pipeline orchestration; PipelineWorker + job RPC   |
+| `src/pipecat/workers/`     | Worker model: BaseWorker, runner, LLM/UI workers   |
+| `src/pipecat/bus/`         | Inter-worker message bus (local + pgmq/redis)      |
+| `src/pipecat/registry/`    | Worker registry (local + remote tracking)          |
+| `src/pipecat/services/`    | AI service integrations (60+ providers)            |
+| `src/pipecat/transports/`  | Transport layer (Daily, LiveKit, WebSocket, Local) |
+| `src/pipecat/serializers/` | Frame serialization for WebSocket protocols        |
+| `src/pipecat/observers/`   | Pipeline observers for monitoring frame flow       |
+| `src/pipecat/audio/`       | VAD, filters, mixers, turn detection, DTMF         |
+| `src/pipecat/turns/`       | User turn management                               |
+| `src/pipecat/adapters/`    | LLM adapters (`llm/`): context/tools conversion    |
+| `src/pipecat/runner/`      | Development runner (multi-transport bot hosting)   |
+| `src/pipecat/cli/`         | `pipecat` CLI (`init`, `eval`)                     |
+| `src/pipecat/evals/`       | Behavioral eval framework (run via `pipecat eval`) |
+| `src/pipecat/metrics/`     | Metrics data models                                |
+| `evals/`                   | Eval suites; `evals/release/` is the release suite |</code></pre></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>6. Code style, service checklist, testing</h2>
+<div class="cb"><div class="cbh"><span class="f">AGENTS.md</span><span class="r">lines 214–224</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/AGENTS.md#L214-L224" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="214" class="">214</span><span data-l="215" class="">215</span><span data-l="216" class="">216</span><span data-l="217" class="">217</span><span data-l="218" class="">218</span><span data-l="219" class="">219</span><span data-l="220" class="">220</span><span data-l="221" class="">221</span><span data-l="222" class="">222</span><span data-l="223" class="">223</span><span data-l="224" class="">224</span></div><pre class="code"><code class="language-markdown">## Service Implementation
+
+When adding a new service:
+
+1. Extend the appropriate base class (`STTService`, `TTSService`, `LLMService`, etc.)
+2. Implement required abstract methods
+3. Handle necessary frames
+4. By default, all frames should be pushed in the direction they came
+5. Push `ErrorFrame` on failures
+6. Add metrics tracking via `MetricsData` if relevant
+7. Follow the pattern of existing services in `src/pipecat/services/`</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="1"><span class="ln">L218</span>New service = subclass the right base.</li><li data-idx="7" data-n="1"><span class="ln">L221</span>Golden rule: push frames you don't handle, in the direction they came.</li><li data-idx="8" data-n="1"><span class="ln">L222</span>Errors as frames.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">AGENTS.md</span><span class="r">lines 237–239</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/AGENTS.md#L237-L239" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="237" class="">237</span><span data-l="238" class="">238</span><span data-l="239" class="">239</span></div><pre class="code"><code class="language-markdown">## Testing
+
+**Unit tests.** Test utilities live in `src/pipecat/tests/utils.py`. Use `run_test()` to send frames through a pipeline and assert expected output frames in each direction. Use `SleepFrame(sleep=N)` to add delays between frames.</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="1"><span class="ln">L239</span>Unit-test helper in <code>src/pipecat/tests/utils.py</code>: send frames, assert frames out in each direction.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<details class="deep"><summary>Deep dive: style rules worth knowing before a PR</summary>
+<ul><li>Google-style docstrings; dataclasses use a <code>Parameters:</code> section.</li>
+<li>Deprecations: a <code>.. deprecated:: X.Y.Z</code> directive whose body leads with the replacement, plus <code>@deprecated</code> (classes/functions) or <code>warn_deprecated()</code> (params/fields). Enforced by <code>tests/test_deprecation_markers.py</code>.</li>
+<li><code>@dataclass</code> for frames and internal data; Pydantic <code>BaseModel</code> for configs/params/metrics.</li>
+<li>"Writing for future readers": comments say what the code does <i>now</i>, not the history of the change.</li></ul></details>
+<div class="call hing"><span class="h">🗣️ Samjho:</span>Agar ek hi line yaad rakhni hai: <b>PipelineTask ab PipelineWorker hai, aur PipelineRunner ab WorkerRunner hai.</b> Purane naam abhi chalenge (warning ke saath), but 2.0.0 mein hat jayenge.</div>
+
+<button class="donebtn" id="donebtn" data-id="agents">✅ Mark this page as read</button>
+<div class="navpn"><a href="01-readme.html"><small>← Previous</small>📘 README.md</a><a class="n" href="03-pipeline.html"><small>Next →</small>🔗 pipeline.py</a></div>
+<footer>Source: <a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f" target="_blank" rel="noopener">github.com/pipecat-ai/pipecat @ 33b076d79a874f56224bd90b13f656179452c99f</a> (committed 2026-12-04T10:03:46-03:00). Code excerpts © Daily, BSD 2-Clause License. Built offline; highlight.js bundled locally (BSD-3-Clause).</footer>
+</main></div><script src="assets/vendor/highlight.min.js"></script><script src="assets/app.js"></script></body></html>

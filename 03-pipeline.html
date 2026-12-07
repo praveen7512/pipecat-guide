@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pipeline.py · Pipecat Visual Guide</title>
+<link rel="stylesheet" href="assets/vendor/atom-one-dark.min.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><header class="top"><button class="burger" aria-label="menu">☰</button><a class="brand" href="index.html"><span>Pipecat</span> Visual Guide</a>
+<span class="prog" id="prog"></span><span class="sha" title="33b076d79a874f56224bd90b13f656179452c99f">pipecat-ai/pipecat @ 33b076d</span></header>
+<div class="layout"><nav class="side"><div class="grp">Start</div><a data-id="index" href="index.html" class=""><span class="num">🏠</span>Start here</a><div class="grp">Reading plan</div><a data-id="readme" href="01-readme.html" class=""><span class="num">1</span>README.md</a><a data-id="agents" href="02-agents-md.html" class=""><span class="num">2</span>AGENTS.md</a><a data-id="pipeline" href="03-pipeline.html" class="cur"><span class="num">3a</span>pipeline.py</a><a data-id="task" href="04-task-and-pipeline-worker.html" class=""><span class="num">3b</span>task.py → PipelineWorker</a><a data-id="runner" href="05-runner-and-worker-runner.html" class=""><span class="num">3c</span>runner.py → WorkerRunner</a><a data-id="workers" href="06-workers.html" class=""><span class="num">3d</span>src/pipecat/workers/</a><a data-id="examples" href="07-examples-getting-started.html" class=""><span class="num">4</span>examples/getting-started</a><a data-id="frames" href="08-frames-and-processors.html" class=""><span class="num">5</span>Frames + FrameProcessor</a><a data-id="transports" href="09-transports.html" class=""><span class="num">5b</span>Transports</a><a data-id="services" href="10-services-stt-llm-tts.html" class=""><span class="num">6a</span>Services: STT / LLM / TTS</a><a data-id="sarvam" href="11-sarvam-provider.html" class=""><span class="num">6b</span>Sarvam provider</a><div class="grp">Contribute</div><a data-id="contributing" href="12-contributing.html" class=""><span class="num">🤝</span>Contributing in depth</a><div class="grp">Extras</div><a data-id="videos" href="videos.html" class=""><span class="num">🎬</span>Animations &amp; videos</a></nav><main>
+<div class="crumb">Step 3a · for Praveen</div>
+<h1>🔗 pipeline.py</h1>
+<div class="meta"><span class="pill">⏱ 15 min</span><span class="pill">📄 src/pipecat/pipeline/pipeline.py</span><span class="pill sha">commit 33b076d</span></div>
+<div class="toc" id="toc"></div>
+
+<div class="tldr"><b class="t">TL;DR, 30 SECONDS</b><ul><li><code>pipeline.py</code> ({nlines(P)} lines) has 3 classes: <b>PipelineSource</b>, <b>PipelineSink</b>, <b>Pipeline</b>.</li><li><code>Pipeline([a, b, c])</code> becomes <code>[source, a, b, c, sink]</code>, all linked in a chain.</li><li>A Pipeline <b>is a FrameProcessor</b>, so pipelines nest. Source/Sink are the doors in and out.</li><li>This file is short, so it's explained <b>line by line</b> (docstrings folded).</li></ul></div>
+<div class="anim" id="anim-pipeline-flow"><div class="ah"><b>🎞️ pipeline.py: how Pipeline wraps, links and routes frames</b><span class="badge">in-page animation</span><a class="vid" href="videos/pipeline-flow.mp4" target="_blank">🎬 MP4 version</a></div><div class="stage"></div><div class="cap"></div><div class="ctl"><button class="play">▶ Play</button><button class="prev">◀ Prev</button><button class="next">Next ▶</button><button class="restart">↺ Restart</button><div class="bar"><i></i></div><label style="font-size:13px">speed <select class="speed"><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select></label></div><script type="application/json">{"id": "pipeline-flow", "title": "pipeline.py: how Pipeline wraps, links and routes frames", "w": 1000, "h": 330, "stepMs": 2800, "boxes": [{"x": 125, "y": 70, "w": 750, "h": 150, "t": "Pipeline([stt, llm, tts])", "color": "#b197fc"}], "nodes": [{"id": "pu", "label": "Parent", "sub": "upstream side", "x": 60, "y": 145, "w": 100, "color": "#495057"}, {"id": "src", "label": "PipelineSource", "sub": "auto-added", "x": 215, "y": 145, "w": 140, "color": "#7048e8"}, {"id": "stt", "label": "stt", "x": 370, "y": 145, "w": 100, "color": "#d6336c"}, {"id": "llm", "label": "llm", "x": 500, "y": 145, "w": 100, "color": "#4263eb"}, {"id": "tts", "label": "tts", "x": 630, "y": 145, "w": 100, "color": "#e67700"}, {"id": "snk", "label": "PipelineSink", "sub": "auto-added", "x": 785, "y": 145, "w": 140, "color": "#7048e8"}, {"id": "pd", "label": "Parent", "sub": "downstream side", "x": 940, "y": 145, "w": 100, "color": "#495057"}], "edges": [["src", "stt"], ["stt", "llm"], ["llm", "tts"], ["tts", "snk"]], "labels": [{"x": 130, "y": 300, "t": "Solid arrows = links made by _link_processors(): prev.link(curr) sets prev._next and curr._prev."}], "steps": [{"caption": "You pass a list: <code>Pipeline([stt, llm, tts])</code>.", "active": ["stt", "llm", "tts"], "focus": ["stt", "llm", "tts"]}, {"caption": "<code>__init__</code> adds a <b>PipelineSource</b> in front and a <b>PipelineSink</b> at the back: <code>[source, *processors, sink]</code>.", "active": ["src", "snk"]}, {"caption": "<code>_link_processors()</code> walks the list and calls <code>prev.link(curr)</code> for each pair.", "moves": [{"from": "src", "to": "stt", "label": "link", "color": "#e9ecef", "dur": 0.25}, {"from": "stt", "to": "llm", "label": "link", "color": "#e9ecef", "d": 0.25, "dur": 0.25}, {"from": "llm", "to": "tts", "label": "link", "color": "#e9ecef", "d": 0.5, "dur": 0.25}, {"from": "tts", "to": "snk", "label": "link", "color": "#e9ecef", "d": 0.75, "dur": 0.25}]}, {"caption": "A frame comes into <code>Pipeline.process_frame</code> going DOWNSTREAM, so it goes to <code>self._source.queue_frame(...)</code>.", "active": ["src"], "moves": [{"from": "pu", "to": "src", "label": "TextFrame", "color": "#a5d8ff"}]}, {"caption": "Source sees DOWNSTREAM \u2192 <code>push_frame</code> \u2192 next processor \u2026 each processor handles it and pushes on.", "moves": [{"from": "src", "to": "stt", "label": "TextFrame", "color": "#a5d8ff", "dur": 0.33}, {"from": "stt", "to": "llm", "label": "TextFrame", "color": "#a5d8ff", "d": 0.33, "dur": 0.33}, {"from": "llm", "to": "tts", "label": "TextFrame", "color": "#a5d8ff", "d": 0.66, "dur": 0.34}]}, {"caption": "Sink gets DOWNSTREAM \u2192 calls <code>downstream_push_frame</code> (= the Pipeline's own <code>push_frame</code>) \u2192 the frame leaves the pipeline.", "active": ["snk"], "moves": [{"from": "tts", "to": "snk", "label": "TextFrame", "color": "#a5d8ff", "dur": 0.5}, {"from": "snk", "to": "pd", "label": "TextFrame", "color": "#a5d8ff", "d": 0.5, "dur": 0.5}]}, {"caption": "Upstream is the mirror image: an <code>ErrorFrame</code> from tts goes \u2190 to the source, which calls <code>upstream_push_frame</code> \u2192 out to the parent.", "active": ["tts"], "moves": [{"from": "tts", "to": "src", "label": "ErrorFrame", "color": "#ff6b6b", "up": true, "dur": 0.7}, {"from": "src", "to": "pu", "label": "ErrorFrame", "color": "#ff6b6b", "up": true, "d": 0.7, "dur": 0.3}]}, {"caption": "Because Pipeline is itself a FrameProcessor, you can <b>nest</b> pipelines. PipelineWorker does exactly that (next page).", "active": ["src", "stt", "llm", "tts", "snk"]}]}</script></div>
+<h2>Imports</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/pipeline.py</span><span class="r">lines 1–18</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/pipeline.py#L1-L18" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1" class="">1</span><span data-l="2" class="">2</span><span data-l="3" class="">3</span><span data-l="4" class="">4</span><span data-l="5" class="">5</span><span data-l="6" class="">6</span><span data-l="7" class="skip">7-12</span><span data-l="13" class="">13</span><span data-l="14" class="">14</span><span data-l="15" class="">15</span><span data-l="16" class="">16</span><span data-l="17" class="">17</span><span data-l="18" class="">18</span></div><pre class="code"><code class="language-python">#
+# Copyright (c) 2024-2026, Daily
+#
+# SPDX-License-Identifier: BSD 2-Clause License
+#
+
+# 📄 docstring hidden (lines 7-12), see repo
+
+from collections.abc import Callable, Coroutine, Sequence
+
+from pipecat.frames.frames import Frame
+from pipecat.pipeline.base_pipeline import BasePipeline
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor, FrameProcessorSetup</code></pre></div><div class="notes"><ol><li data-idx="8" data-n="1"><span class="ln">L14</span>Type helpers only.</li><li data-idx="10" data-n="1"><span class="ln">L16</span>The data unit.</li><li data-idx="11" data-n="1"><span class="ln">L17</span>Parent class: a FrameProcessor with helpers to set up / clean up child processors in parallel.</li><li data-idx="12" data-n="1"><span class="ln">L18</span>DOWNSTREAM/UPSTREAM enum, the base processor, and the setup object every processor receives.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>PipelineSource: the entry door</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/pipeline.py</span> · <b>PipelineSource</b><span class="r">lines 21–52</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/pipeline.py#L21-L52" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="21" class="">21</span><span data-l="22" class="skip">22-27</span><span data-l="28" class="">28</span><span data-l="29" class="">29</span><span data-l="30" class="skip">30-35</span><span data-l="36" class="">36</span><span data-l="37" class="">37</span><span data-l="38" class="">38</span><span data-l="39" class="">39</span><span data-l="40" class="skip">40-45</span><span data-l="46" class="">46</span><span data-l="47" class="">47</span><span data-l="48" class="">48</span><span data-l="49" class="">49</span><span data-l="50" class="">50</span><span data-l="51" class="">51</span><span data-l="52" class="">52</span></div><pre class="code"><code class="language-python">class PipelineSource(FrameProcessor):
+    # 📄 docstring hidden (lines 22-27), see repo
+
+    def __init__(self, upstream_push_frame: Callable[[Frame, FrameDirection], Coroutine], **kwargs):
+        # 📄 docstring hidden (lines 30-35), see repo
+        super().__init__(enable_direct_mode=True, **kwargs)
+        self._upstream_push_frame = upstream_push_frame
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 40-45), see repo
+        await super().process_frame(frame, direction)
+
+        match direction:
+            case FrameDirection.UPSTREAM:
+                await self._upstream_push_frame(frame, direction)
+            case FrameDirection.DOWNSTREAM:
+                await self.push_frame(frame, direction)</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L21</span>A tiny processor placed <b>first</b> in every pipeline.</li><li data-idx="3" data-n="1"><span class="ln">L29</span>It's given a function to call for frames that go <b>up</b> and out of the pipeline.</li><li data-idx="5" data-n="1"><span class="ln">L36</span>Direct mode = no internal queues/tasks; frames are processed immediately (it's just a router).</li><li data-idx="6" data-n="1"><span class="ln">L37</span>Remember the callback.</li><li data-idx="10" data-n="1"><span class="ln">L46</span>Always call super first: the base handles StartFrame/Cancel/Interruption bookkeeping.</li><li data-idx="12" data-n="1"><span class="ln">L48</span>Route by direction:</li><li data-idx="13" data-n="2"><span class="ln">L49–50</span>Going up past the first processor? Leave the pipeline via the callback.</li><li data-idx="15" data-n="2"><span class="ln">L51–52</span>Going down? Push to the next processor (the first real one).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>PipelineSink: the exit door</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/pipeline.py</span> · <b>PipelineSink</b><span class="r">lines 55–88</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/pipeline.py#L55-L88" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="55" class="">55</span><span data-l="56" class="skip">56-61</span><span data-l="62" class="">62</span><span data-l="63" class="">63</span><span data-l="64" class="">64</span><span data-l="65" class="">65</span><span data-l="66" class="skip">66-71</span><span data-l="72" class="">72</span><span data-l="73" class="">73</span><span data-l="74" class="">74</span><span data-l="75" class="">75</span><span data-l="76" class="skip">76-81</span><span data-l="82" class="">82</span><span data-l="83" class="">83</span><span data-l="84" class="">84</span><span data-l="85" class="">85</span><span data-l="86" class="">86</span><span data-l="87" class="">87</span><span data-l="88" class="">88</span></div><pre class="code"><code class="language-python">class PipelineSink(FrameProcessor):
+    # 📄 docstring hidden (lines 56-61), see repo
+
+    def __init__(
+        self, downstream_push_frame: Callable[[Frame, FrameDirection], Coroutine], **kwargs
+    ):
+        # 📄 docstring hidden (lines 66-71), see repo
+        super().__init__(enable_direct_mode=True, **kwargs)
+        self._downstream_push_frame = downstream_push_frame
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 76-81), see repo
+        await super().process_frame(frame, direction)
+
+        match direction:
+            case FrameDirection.UPSTREAM:
+                await self.push_frame(frame, direction)
+            case FrameDirection.DOWNSTREAM:
+                await self._downstream_push_frame(frame, direction)</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L55</span>Mirror image of the source, placed <b>last</b>.</li><li data-idx="4" data-n="1"><span class="ln">L64</span>Callback for frames that reach the end.</li><li data-idx="15" data-n="2"><span class="ln">L85–86</span>Upstream frames entering from outside go back into the chain (to the previous processor).</li><li data-idx="17" data-n="2"><span class="ln">L87–88</span>Downstream frames that made it to the end leave via the callback.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>Pipeline: the chain itself</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/pipeline.py</span> · <b>Pipeline.__init__</b><span class="r">lines 99–121</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/pipeline.py#L99-L121" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="99" class="">99</span><span data-l="100" class="">100</span><span data-l="101" class="">101</span><span data-l="102" class="">102</span><span data-l="103" class="">103</span><span data-l="104" class="">104</span><span data-l="105" class="">105</span><span data-l="106" class="skip">106-112</span><span data-l="113" class="">113</span><span data-l="114" class="">114</span><span data-l="115" class="">115</span><span data-l="116" class="">116</span><span data-l="117" class="">117</span><span data-l="118" class="">118</span><span data-l="119" class="">119</span><span data-l="120" class="">120</span><span data-l="121" class="">121</span></div><pre class="code"><code class="language-python">    def __init__(
+        self,
+        processors: Sequence[FrameProcessor],
+        *,
+        source: FrameProcessor | None = None,
+        sink: FrameProcessor | None = None,
+    ):
+        # 📄 docstring hidden (lines 106-112), see repo
+        super().__init__(enable_direct_mode=True)
+
+        # Add a source and a sink queue so we can forward frames upstream and
+        # downstream outside of the pipeline.
+        self._source = source or PipelineSource(self.push_frame, name=f&quot;{self}::Source&quot;)
+        self._sink = sink or PipelineSink(self.push_frame, name=f&quot;{self}::Sink&quot;)
+        self._processors: list[FrameProcessor] = [self._source, *processors, self._sink]
+
+        self._link_processors()</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="1"><span class="ln">L101</span>Your list, e.g. <code>[transport.input(), stt, llm, tts, transport.output()]</code>.</li><li data-idx="4" data-n="2"><span class="ln">L103–104</span>Optional custom source/sink. PipelineWorker passes its own to watch frames (next page).</li><li data-idx="8" data-n="1"><span class="ln">L113</span>The pipeline itself is also a direct-mode router.</li><li data-idx="12" data-n="1"><span class="ln">L117</span>Default source: upstream frames leave via <code>self.push_frame</code>, i.e. this pipeline pushes them to <i>its</i> previous processor.</li><li data-idx="13" data-n="1"><span class="ln">L118</span>Default sink: downstream frames leave via <code>self.push_frame</code> to the pipeline's next processor.</li><li data-idx="14" data-n="1"><span class="ln">L119</span>⭐ The key line: <code>[source, *processors, sink]</code>.</li><li data-idx="16" data-n="1"><span class="ln">L121</span>Chain them.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/pipeline.py</span><span class="r">lines 127–167</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/pipeline.py#L127-L167" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="127" class="">127</span><span data-l="128" class="">128</span><span data-l="129" class="skip">129-136</span><span data-l="137" class="">137</span><span data-l="138" class="">138</span><span data-l="139" class="">139</span><span data-l="140" class="">140</span><span data-l="141" class="skip">141-150</span><span data-l="151" class="">151</span><span data-l="152" class="">152</span><span data-l="153" class="">153</span><span data-l="154" class="skip">154-161</span><span data-l="162" class="">162</span><span data-l="163" class="">163</span><span data-l="164" class="">164</span><span data-l="165" class="">165</span><span data-l="166" class="">166</span><span data-l="167" class="">167</span></div><pre class="code"><code class="language-python">    @property
+    def processors(self):
+        # 📄 docstring hidden (lines 129-136), see repo
+        return self._processors
+
+    @property
+    def entry_processors(self) -&gt; list[&quot;FrameProcessor&quot;]:
+        # 📄 docstring hidden (lines 141-150), see repo
+        return [self._source]
+
+    def processors_with_metrics(self):
+        # 📄 docstring hidden (lines 154-161), see repo
+        services = []
+        for p in self.processors:
+            if p.can_generate_metrics():
+                services.append(p)
+            services.extend(p.processors_with_metrics())
+        return services</code></pre></div><div class="notes"><ol><li data-idx="1" data-n="1"><span class="ln">L128</span>Children (used by observers, tests, the worker to find e.g. the RTVI processor).</li><li data-idx="6" data-n="1"><span class="ln">L140</span>Where frames enter: the source.</li><li data-idx="10" data-n="1"><span class="ln">L153</span>Recursively collects processors that can produce metrics (services usually).</li><li data-idx="16" data-n="1"><span class="ln">L166</span>Recursion, so nested pipelines are included.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/pipeline.py</span><span class="r">lines 169–205</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/pipeline.py#L169-L205" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="169" class="">169</span><span data-l="170" class="skip">170-174</span><span data-l="175" class="">175</span><span data-l="176" class="">176</span><span data-l="177" class="">177</span><span data-l="178" class="">178</span><span data-l="179" class="">179</span><span data-l="180" class="">180</span><span data-l="181" class="">181</span><span data-l="182" class="skip">182</span><span data-l="183" class="">183</span><span data-l="184" class="">184</span><span data-l="185" class="">185</span><span data-l="186" class="">186</span><span data-l="187" class="skip">187-192</span><span data-l="193" class="">193</span><span data-l="194" class="">194</span><span data-l="195" class="">195</span><span data-l="196" class="">196</span><span data-l="197" class="">197</span><span data-l="198" class="">198</span><span data-l="199" class="">199</span><span data-l="200" class="">200</span><span data-l="201" class="skip">201</span><span data-l="202" class="">202</span><span data-l="203" class="">203</span><span data-l="204" class="">204</span><span data-l="205" class="">205</span></div><pre class="code"><code class="language-python">    async def setup(self, setup: FrameProcessorSetup):
+        # 📄 docstring hidden (lines 170-174), see repo
+        await super().setup(setup)
+        # This pipeline is set up, so let the StartFrame in: each processor
+        # holds it until its own setup is done.
+        self._setup_finished()
+        await self._setup_processors(self._processors, setup)
+
+    async def cleanup(self):
+        # 📄 docstring hidden (lines 182), see repo
+        await super().cleanup()
+        await self._cleanup_processors(self._processors)
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 187-192), see repo
+        await super().process_frame(frame, direction)
+
+        if direction == FrameDirection.DOWNSTREAM:
+            await self._source.queue_frame(frame, FrameDirection.DOWNSTREAM)
+        elif direction == FrameDirection.UPSTREAM:
+            await self._sink.queue_frame(frame, FrameDirection.UPSTREAM)
+
+    def _link_processors(self):
+        # 📄 docstring hidden (lines 201), see repo
+        prev = self._processors[0]
+        for curr in self._processors[1:]:
+            prev.link(curr)
+            prev = curr</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L169</span>Called once before frames flow.</li><li data-idx="5" data-n="1"><span class="ln">L178</span>Marks <i>this</i> pipeline ready, so a StartFrame can pass. Each processor holds the StartFrame until its own setup is done.</li><li data-idx="6" data-n="1"><span class="ln">L179</span>Sets up all children in parallel (BasePipeline uses <code>asyncio.gather</code>).</li><li data-idx="8" data-n="3"><span class="ln">L181–183</span>Cleanup children at the end.</li><li data-idx="13" data-n="1"><span class="ln">L186</span>Frames sent <b>to the pipeline</b> from outside:</li><li data-idx="17" data-n="2"><span class="ln">L195–196</span>…downstream ones enter at the source…</li><li data-idx="19" data-n="2"><span class="ln">L197–198</span>…upstream ones enter at the sink.</li><li data-idx="22" data-n="1"><span class="ln">L200</span>Walk pairs: <code>prev.link(curr)</code> sets <code>prev._next = curr</code> and <code>curr._prev = prev</code> (see FrameProcessor.link).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="call q"><span class="h">❓ Question this answers:</span>How does a bot's skeleton get built? A list → wrapped with source/sink → linked → frames enter at the source and leave at the sink.</div>
+<h2>Sibling files in src/pipecat/pipeline/ (skim)</h2>
+<table><tr><th>File</th><th>What</th></tr>
+<tr><td><code>base_pipeline.py</code></td><td>BasePipeline: parallel setup/cleanup of children.</td></tr>
+<tr><td><code>parallel_pipeline.py</code>, <code>sync_parallel_pipeline.py</code></td><td>Run several pipelines side by side.</td></tr>
+<tr><td><code>worker.py</code></td><td>⭐ PipelineWorker (1896 lines), next page.</td></tr>
+<tr><td><code>task.py</code>, <code>runner.py</code></td><td>Deprecated shims that re-export the new names.</td></tr>
+<tr><td><code>job_context.py</code>, <code>job_decorator.py</code>, <code>worker_ready_decorator.py</code></td><td>Multi-worker jobs (<code>@job</code>, <code>@worker_ready</code>).</td></tr>
+<tr><td><code>service_switcher.py</code>, <code>llm_switcher.py</code></td><td>Switch between services at runtime (failover).</td></tr></table>
+
+<button class="donebtn" id="donebtn" data-id="pipeline">✅ Mark this page as read</button>
+<div class="navpn"><a href="02-agents-md.html"><small>← Previous</small>🧭 AGENTS.md</a><a class="n" href="04-task-and-pipeline-worker.html"><small>Next →</small>⚙️ task.py → PipelineWorker</a></div>
+<footer>Source: <a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f" target="_blank" rel="noopener">github.com/pipecat-ai/pipecat @ 33b076d79a874f56224bd90b13f656179452c99f</a> (committed 2026-12-04T10:03:46-03:00). Code excerpts © Daily, BSD 2-Clause License. Built offline; highlight.js bundled locally (BSD-3-Clause).</footer>
+</main></div><script src="assets/vendor/highlight.min.js"></script><script src="assets/app.js"></script></body></html>

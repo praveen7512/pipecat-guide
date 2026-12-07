@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>README.md · Pipecat Visual Guide</title>
+<link rel="stylesheet" href="assets/vendor/atom-one-dark.min.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><header class="top"><button class="burger" aria-label="menu">☰</button><a class="brand" href="index.html"><span>Pipecat</span> Visual Guide</a>
+<span class="prog" id="prog"></span><span class="sha" title="33b076d79a874f56224bd90b13f656179452c99f">pipecat-ai/pipecat @ 33b076d</span></header>
+<div class="layout"><nav class="side"><div class="grp">Start</div><a data-id="index" href="index.html" class=""><span class="num">🏠</span>Start here</a><div class="grp">Reading plan</div><a data-id="readme" href="01-readme.html" class="cur"><span class="num">1</span>README.md</a><a data-id="agents" href="02-agents-md.html" class=""><span class="num">2</span>AGENTS.md</a><a data-id="pipeline" href="03-pipeline.html" class=""><span class="num">3a</span>pipeline.py</a><a data-id="task" href="04-task-and-pipeline-worker.html" class=""><span class="num">3b</span>task.py → PipelineWorker</a><a data-id="runner" href="05-runner-and-worker-runner.html" class=""><span class="num">3c</span>runner.py → WorkerRunner</a><a data-id="workers" href="06-workers.html" class=""><span class="num">3d</span>src/pipecat/workers/</a><a data-id="examples" href="07-examples-getting-started.html" class=""><span class="num">4</span>examples/getting-started</a><a data-id="frames" href="08-frames-and-processors.html" class=""><span class="num">5</span>Frames + FrameProcessor</a><a data-id="transports" href="09-transports.html" class=""><span class="num">5b</span>Transports</a><a data-id="services" href="10-services-stt-llm-tts.html" class=""><span class="num">6a</span>Services: STT / LLM / TTS</a><a data-id="sarvam" href="11-sarvam-provider.html" class=""><span class="num">6b</span>Sarvam provider</a><div class="grp">Contribute</div><a data-id="contributing" href="12-contributing.html" class=""><span class="num">🤝</span>Contributing in depth</a><div class="grp">Extras</div><a data-id="videos" href="videos.html" class=""><span class="num">🎬</span>Animations &amp; videos</a></nav><main>
+<div class="crumb">Step 1 · for Praveen</div>
+<h1>📘 README.md</h1>
+<div class="meta"><span class="pill">⏱ 15 min</span><span class="pill">📄 README.md</span><span class="pill sha">commit 33b076d</span></div>
+<div class="toc" id="toc"></div>
+
+<div class="tldr"><b class="t">TL;DR, 30 SECONDS</b><ul><li>The README is the <b>front door</b>: what Pipecat is, what you can build, ecosystem links, install, and how to develop/test.</li><li>Key facts: Python <b>3.11 to 3.14</b> supported (3.12+ recommended for dev); install with <code>uv add pipecat-ai</code>; extras per service.</li><li>Dev setup: <code>uv sync --group dev --all-extras --no-extra gstreamer --no-extra local</code>, then <code>uv run pre-commit install</code>.</li><li>Tests: <code>uv run pytest</code> (parallel), <code>-n 0</code> = single process.</li></ul></div>
+<p>README.md is 229 lines. Below are the parts that matter, section by section, with the real text.</p>
+<h2>1. What Pipecat is</h2>
+<div class="cb"><div class="cbh"><span class="f">README.md</span><span class="r">lines 7–29</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/README.md#L7-L29" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="7" class="">7</span><span data-l="8" class="">8</span><span data-l="9" class="">9</span><span data-l="10" class="">10</span><span data-l="11" class="">11</span><span data-l="12" class="">12</span><span data-l="13" class="">13</span><span data-l="14" class="">14</span><span data-l="15" class="">15</span><span data-l="16" class="">16</span><span data-l="17" class="">17</span><span data-l="18" class="">18</span><span data-l="19" class="">19</span><span data-l="20" class="">20</span><span data-l="21" class="">21</span><span data-l="22" class="">22</span><span data-l="23" class="">23</span><span data-l="24" class="">24</span><span data-l="25" class="">25</span><span data-l="26" class="">26</span><span data-l="27" class="">27</span><span data-l="28" class="">28</span><span data-l="29" class="">29</span></div><pre class="code"><code class="language-markdown"># 🎙️ Pipecat: Real-Time Voice &amp; Multimodal AI Agents
+
+**Pipecat** is an open-source Python framework for building real-time voice and multimodal conversational agents. Build a single voice agent or a full multi-agent system where specialists hand off, fan out in parallel, and coordinate over a shared bus, locally or distributed across processes and machines. Orchestrate audio and video, AI services, transports, and conversation pipelines effortlessly, so you can focus on what makes your agents unique.
+
+&gt; Want to dive right in? Run `pipecat init quickstart` or follow the [quickstart guide](https://docs.pipecat.ai/getting-started/quickstart).
+
+## 🚀 What you can build
+
+- **Voice Assistants** – natural, streaming conversations with AI
+- **Multi-Agent Systems** – specialists that hand off, fan out in parallel, or run as sidecars over a shared bus
+- **AI Companions** – coaches, meeting assistants, characters
+- **Multimodal Interfaces** – voice, video, images, and more
+- **Interactive Storytelling** – creative tools with generative media
+- **Business Agents** – customer intake, support bots, guided flows
+- **Complex Dialog Systems** – design logic with structured conversations
+
+## 🧠 Why Pipecat?
+
+- **Voice-first**: Integrates speech recognition, text-to-speech, and conversation handling
+- **Pluggable**: Supports many AI services and tools
+- **Composable Pipelines**: Build complex behavior from modular components
+- **Multi-Agent Ready**: Each pipeline is an agent. Compose them with handoff, parallel fan-out, sidecar workers, or distributed deployments
+- **Real-Time**: Ultra-low latency interaction with different transports (e.g. WebSockets or WebRTC)</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="1"><span class="ln">L9</span>The one-line definition: an open-source <b>Python</b> framework for <b>real-time voice and multimodal</b> agents.</li><li data-idx="2" data-n="1"><span class="ln">L9</span>New in the 1.x line: multi-agent setups (handoff, parallel fan-out, shared bus). That is the <code>workers/</code> + <code>bus/</code> world. Skip it for now, but know it exists.</li><li data-idx="4" data-n="1"><span class="ln">L11</span>Fastest way to a working bot: the CLI scaffolds a project.</li><li data-idx="6" data-n="9"><span class="ln">L13–21</span>Use cases. Nothing technical here, so skim it.</li><li data-idx="16" data-n="7"><span class="ln">L23–29</span>The 5 selling points. <b>Composable Pipelines</b> and <b>Real-Time</b> are the core ideas we study next.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="call q"><span class="h">❓ Question this answers:</span>What problem does Pipecat solve? It is the glue for the audio→STT→LLM→TTS→audio loop, with streaming, interruptions and pluggable providers.</div>
+<h2>2. Ecosystem (skim)</h2>
+<p>Client SDKs (JS, React, React Native, Swift, Kotlin, C++, ESP32), Pipecat Flows (structured conversations, built in), Pipecat UI, the CLI, Whisker (debugger), Tail (terminal dashboard), community integrations. Just know these names exist. You don't need them to understand the core.</p>
+<h2>3. Available services</h2>
+<div class="cb"><div class="cbh"><span class="f">README.md</span><span class="r">lines 89–93</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/README.md#L89-L93" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody full"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="89" class="">89</span><span data-l="90" class="">90</span><span data-l="91" class="">91</span><span data-l="92" class="">92</span><span data-l="93" class="">93</span></div><pre class="code"><code class="language-markdown">## 🧩 Available services
+
+| Category            | Services                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Speech-to-Text      | [AssemblyAI](https://docs.pipecat.ai/api-reference/server/services/stt/assemblyai), [AWS](https://docs.pipecat.ai/api-reference/server/services/stt/aws), [Azure](https://docs.pipecat.ai/api-reference/server/services/stt/azure), [Cartesia](https://docs.pipecat.ai/api-reference/server/services/stt/cartesia), [Deepgram](https://docs.pipecat.ai/api-reference/server/services/stt/deepgram), [ElevenLabs](https://docs.pipecat.ai/api-reference/server/services/stt/elevenlabs), [Fal Wizper](https://docs.pipecat.ai/api-reference/server/services/stt/fal), [FunASR](https://docs.pipecat.ai/api-reference/server/services/stt/funasr), [Gladia](https://docs.pipecat.ai/api-reference/server/services/stt/gladia), [Google](https://docs.pipecat.ai/api-reference/server/services/stt/google), [Gradium](https://docs.pipecat.ai/api-reference/server/services/stt/gradium), [Groq (Whisper)](https://docs.pipecat.ai/api-reference/server/services/stt/groq), [Meta](https://docs.pipecat.ai/api-reference/server/services/stt/meta), [Mistral](https://docs.pipecat.ai/api-reference/server/services/stt/mistral), [Moonshine](https://docs.pipecat.ai/api-reference/server/services/stt/moonshine), [NVIDIA](https://docs.pipecat.ai/api-reference/server/services/stt/nvidia), [OpenAI (Whisper)](https://docs.pipecat.ai/api-reference/server/services/stt/openai), [Rime](https://docs.pipecat.ai/api-reference/server/services/stt/rime), [Sarvam](https://docs.pipecat.ai/api-reference/server/services/stt/sarvam), [Soniox](https://docs.pipecat.ai/api-reference/server/services/stt/soniox), [Speechmatics](https://docs.pipecat.ai/api-reference/server/services/stt/speechmatics), [Together](https://docs.pipecat.ai/api-reference/server/services/stt/together), [Whisper](https://docs.pipecat.ai/api-reference/server/services/stt/whisper), [xAI](https://docs.pipecat.ai/api-reference/server/services/stt/xai), [Zoom](https://docs.pipecat.ai/api-reference/server/services/stt/zoom-ai)                                                                                                                                                                                                                                                                                                                                                                                                                                    |</code></pre></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<p>The full table lists providers per category: STT, LLMs, TTS, Speech-to-Speech, Transport, Serializers, Video, Memory, Vision, Audio processing, Analytics. Every provider lives in <code>src/pipecat/services/&lt;provider&gt;/</code>. We read one (Sarvam) in step 6.</p>
+<h2>4. Install &amp; Python version</h2>
+<div class="cb"><div class="cbh"><span class="f">README.md</span><span class="r">lines 128–144</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/README.md#L128-L144" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="128" class="">128</span><span data-l="129" class="">129</span><span data-l="130" class="">130</span><span data-l="131" class="">131</span><span data-l="132" class="">132</span><span data-l="133" class="">133</span><span data-l="134" class="">134</span><span data-l="135" class="">135</span><span data-l="136" class="">136</span><span data-l="137" class="">137</span><span data-l="138" class="">138</span><span data-l="139" class="">139</span><span data-l="140" class="">140</span><span data-l="141" class="">141</span><span data-l="142" class="">142</span><span data-l="143" class="">143</span><span data-l="144" class="">144</span></div><pre class="code"><code class="language-markdown">### Add to an existing project
+
+```bash
+uv add pipecat-ai
+```
+
+To keep things lightweight, only the core framework is included by default. Add extras for the third-party AI services you use:
+
+```bash
+uv add &quot;pipecat-ai[option,...]&quot;
+```
+
+&gt; **Using pip?** `pip install pipecat-ai` and `pip install &quot;pipecat-ai[option,...]&quot;` work too.
+
+Pipecat runs on Python 3.11 through 3.14. Python 3.15 is not supported yet, because `onnxruntime` publishes no wheels for it. Pin your project to a supported version, for example with `uv python pin 3.14`.
+
+From here, the code examples below are the best way to learn — agents you can run, read, and adapt.</code></pre></div><div class="notes"><ol><li data-idx="3" data-n="1"><span class="ln">L131</span>Core only. Lightweight by default.</li><li data-idx="6" data-n="1"><span class="ln">L134</span>Each provider is an <b>extra</b>, e.g. <code>pipecat-ai[deepgram,openai,cartesia]</code>.</li><li data-idx="14" data-n="1"><span class="ln">L142</span>Supported range. 3.15 is not supported yet (no onnxruntime wheels).</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>5. Developing Pipecat (important for contributing)</h2>
+<div class="cb"><div class="cbh"><span class="f">README.md</span><span class="r">lines 151–206</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/README.md#L151-L206" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="151" class="">151</span><span data-l="152" class="">152</span><span data-l="153" class="">153</span><span data-l="154" class="">154</span><span data-l="155" class="">155</span><span data-l="156" class="">156</span><span data-l="157" class="">157</span><span data-l="158" class="">158</span><span data-l="159" class="">159</span><span data-l="160" class="">160</span><span data-l="161" class="">161</span><span data-l="162" class="">162</span><span data-l="163" class="">163</span><span data-l="164" class="">164</span><span data-l="165" class="">165</span><span data-l="166" class="">166</span><span data-l="167" class="">167</span><span data-l="168" class="">168</span><span data-l="169" class="">169</span><span data-l="170" class="">170</span><span data-l="171" class="">171</span><span data-l="172" class="">172</span><span data-l="173" class="">173</span><span data-l="174" class="">174</span><span data-l="175" class="">175</span><span data-l="176" class="">176</span><span data-l="177" class="">177</span><span data-l="178" class="">178</span><span data-l="179" class="">179</span><span data-l="180" class="">180</span><span data-l="181" class="">181</span><span data-l="182" class="">182</span><span data-l="183" class="">183</span><span data-l="184" class="">184</span><span data-l="185" class="">185</span><span data-l="186" class="">186</span><span data-l="187" class="">187</span><span data-l="188" class="">188</span><span data-l="189" class="">189</span><span data-l="190" class="">190</span><span data-l="191" class="">191</span><span data-l="192" class="">192</span><span data-l="193" class="">193</span><span data-l="194" class="">194</span><span data-l="195" class="">195</span><span data-l="196" class="">196</span><span data-l="197" class="">197</span><span data-l="198" class="">198</span><span data-l="199" class="">199</span><span data-l="200" class="">200</span><span data-l="201" class="">201</span><span data-l="202" class="">202</span><span data-l="203" class="">203</span><span data-l="204" class="">204</span><span data-l="205" class="">205</span><span data-l="206" class="">206</span></div><pre class="code"><code class="language-markdown">## 🛠️ Developing Pipecat
+
+### Prerequisites
+
+**Minimum Python Version:** 3.11
+**Recommended Python Version:** &gt;= 3.12
+
+### Setup steps
+
+1. Clone the repository and navigate to it:
+
+   ```bash
+   git clone https://github.com/pipecat-ai/pipecat.git
+   cd pipecat
+   ```
+
+2. Install development and testing dependencies:
+
+   ```bash
+   uv sync --group dev --all-extras \
+     --no-extra gstreamer \
+     --no-extra local
+   ```
+
+3. Install the git pre-commit hooks:
+
+   ```bash
+   uv run pre-commit install
+   ```
+
+&gt; **Note**: Some extras (local, gstreamer) require system dependencies. See documentation if you encounter build errors.
+
+### Claude Code skills
+
+Install development workflow skills for contributing to Pipecat with [Claude Code](https://claude.ai/code):
+
+```
+claude plugin marketplace add pipecat-ai/pipecat
+claude plugin install pipecat-dev@pipecat-dev-skills
+```
+
+### Running tests
+
+To run all tests, from the root directory:
+
+```bash
+uv run pytest
+```
+
+Tests run in parallel, one worker per CPU core. Pass `-n 0` to run them in a single process.
+
+Run a specific test suite:
+
+```bash
+uv run pytest tests/test_name.py
+```</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="2"><span class="ln">L155–156</span>Min 3.11, recommended ≥ 3.12 for development.</li><li data-idx="12" data-n="2"><span class="ln">L163–164</span>Clone + cd. (For a PR, clone <i>your fork</i>, see the Contributing page.)</li><li data-idx="19" data-n="3"><span class="ln">L170–172</span>The dev install: dev group + all extras <b>except</b> gstreamer and local (they need system libs).</li><li data-idx="27" data-n="1"><span class="ln">L178</span>Installs git hooks: ruff, ruff-format, pyright and more run on every commit.</li><li data-idx="30" data-n="1"><span class="ln">L181</span>Why those two are excluded: they need system dependencies (e.g. PortAudio for PyAudio).</li><li data-idx="37" data-n="2"><span class="ln">L188–189</span>Optional dev skills for Claude Code, shipped in the repo's <code>.claude-plugin/</code>.</li><li data-idx="46" data-n="1"><span class="ln">L197</span>Run all tests.</li><li data-idx="49" data-n="1"><span class="ln">L200</span>Tests run in parallel by default (pytest-xdist, <code>addopts = "--verbose -n auto"</code> in pyproject). <code>-n 0</code> = one process, which is easier to debug.</li><li data-idx="54" data-n="1"><span class="ln">L205</span>One file at a time.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>6. Contributing &amp; help</h2>
+<p>Bugs → GitHub issues. Ideas → Discord. Code → <code>CONTRIBUTING.md</code> (our <a href="12-contributing.html">Contributing page</a>). Docs PRs go to the separate <code>pipecat-ai/docs</code> repo.</p>
+<div class="call hing"><span class="h">🗣️ Yaad rakho:</span>README = kya hai + kaise install. Architecture ka asli map AGENTS.md mein hai, which is the next page.</div>
+
+<button class="donebtn" id="donebtn" data-id="readme">✅ Mark this page as read</button>
+<div class="navpn"><a href="index.html"><small>← Previous</small>🏠 Start here</a><a class="n" href="02-agents-md.html"><small>Next →</small>🧭 AGENTS.md</a></div>
+<footer>Source: <a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f" target="_blank" rel="noopener">github.com/pipecat-ai/pipecat @ 33b076d79a874f56224bd90b13f656179452c99f</a> (committed 2026-12-04T10:03:46-03:00). Code excerpts © Daily, BSD 2-Clause License. Built offline; highlight.js bundled locally (BSD-3-Clause).</footer>
+</main></div><script src="assets/vendor/highlight.min.js"></script><script src="assets/app.js"></script></body></html>

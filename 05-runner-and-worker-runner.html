@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>runner.py → WorkerRunner · Pipecat Visual Guide</title>
+<link rel="stylesheet" href="assets/vendor/atom-one-dark.min.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><header class="top"><button class="burger" aria-label="menu">☰</button><a class="brand" href="index.html"><span>Pipecat</span> Visual Guide</a>
+<span class="prog" id="prog"></span><span class="sha" title="33b076d79a874f56224bd90b13f656179452c99f">pipecat-ai/pipecat @ 33b076d</span></header>
+<div class="layout"><nav class="side"><div class="grp">Start</div><a data-id="index" href="index.html" class=""><span class="num">🏠</span>Start here</a><div class="grp">Reading plan</div><a data-id="readme" href="01-readme.html" class=""><span class="num">1</span>README.md</a><a data-id="agents" href="02-agents-md.html" class=""><span class="num">2</span>AGENTS.md</a><a data-id="pipeline" href="03-pipeline.html" class=""><span class="num">3a</span>pipeline.py</a><a data-id="task" href="04-task-and-pipeline-worker.html" class=""><span class="num">3b</span>task.py → PipelineWorker</a><a data-id="runner" href="05-runner-and-worker-runner.html" class="cur"><span class="num">3c</span>runner.py → WorkerRunner</a><a data-id="workers" href="06-workers.html" class=""><span class="num">3d</span>src/pipecat/workers/</a><a data-id="examples" href="07-examples-getting-started.html" class=""><span class="num">4</span>examples/getting-started</a><a data-id="frames" href="08-frames-and-processors.html" class=""><span class="num">5</span>Frames + FrameProcessor</a><a data-id="transports" href="09-transports.html" class=""><span class="num">5b</span>Transports</a><a data-id="services" href="10-services-stt-llm-tts.html" class=""><span class="num">6a</span>Services: STT / LLM / TTS</a><a data-id="sarvam" href="11-sarvam-provider.html" class=""><span class="num">6b</span>Sarvam provider</a><div class="grp">Contribute</div><a data-id="contributing" href="12-contributing.html" class=""><span class="num">🤝</span>Contributing in depth</a><div class="grp">Extras</div><a data-id="videos" href="videos.html" class=""><span class="num">🎬</span>Animations &amp; videos</a></nav><main>
+<div class="crumb">Step 3c · for Praveen</div>
+<h1>🏃 runner.py → WorkerRunner</h1>
+<div class="meta"><span class="pill">⏱ 15 min</span><span class="pill">📄 src/pipecat/pipeline/runner.py</span><span class="pill">📄 src/pipecat/workers/runner.py</span><span class="pill sha">commit 33b076d</span></div>
+<div class="toc" id="toc"></div>
+
+<div class="tldr"><b class="t">TL;DR, 30 SECONDS</b><ul><li><code>pipeline/runner.py</code> is a <b>{nlines(P)}-line shim</b>: it re-exports <code>WorkerRunner</code> and defines the deprecated <code>PipelineRunner</code> alias.</li><li>The real runner is <code>src/pipecat/workers/runner.py</code> → <b>WorkerRunner</b> ({nlines(R)} lines).</li><li>New pattern: <code>runner = WorkerRunner()</code> → <code>await runner.add_workers(worker)</code> → <code>await runner.run()</code>.</li><li>Old pattern <code>await PipelineRunner().run(task)</code> still works with warnings (deprecated in 1.3.0).</li></ul></div>
+<h2>pipeline/runner.py, line by line</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/runner.py</span><span class="r">lines 1–37</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/runner.py#L1-L37" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1" class="">1</span><span data-l="2" class="">2</span><span data-l="3" class="">3</span><span data-l="4" class="">4</span><span data-l="5" class="">5</span><span data-l="6" class="">6</span><span data-l="7" class="">7</span><span data-l="8" class="">8</span><span data-l="9" class="">9</span><span data-l="10" class="">10</span><span data-l="11" class="">11</span><span data-l="12" class="">12</span><span data-l="13" class="">13</span><span data-l="14" class="">14</span><span data-l="15" class="">15</span><span data-l="16" class="">16</span><span data-l="17" class="">17</span><span data-l="18" class="">18</span><span data-l="19" class="">19</span><span data-l="20" class="">20</span><span data-l="21" class="">21</span><span data-l="22" class="">22</span><span data-l="23" class="">23</span><span data-l="24" class="">24</span><span data-l="25" class="">25</span><span data-l="26" class="">26</span><span data-l="27" class="">27</span><span data-l="28" class="">28</span><span data-l="29" class="">29</span><span data-l="30" class="">30</span><span data-l="31" class="">31</span><span data-l="32" class="">32</span><span data-l="33" class="">33</span><span data-l="34" class="">34</span><span data-l="35" class="">35</span><span data-l="36" class="">36</span><span data-l="37" class="">37</span></div><pre class="code"><code class="language-python">#
+# Copyright (c) 2024-2026, Daily
+#
+# SPDX-License-Identifier: BSD 2-Clause License
+#
+
+&quot;&quot;&quot;Deprecated module.
+
+The runner now lives in :mod:`pipecat.workers.runner` as
+:class:`~pipecat.workers.runner.WorkerRunner`. This module re-exports it
+so existing ``from pipecat.pipeline.runner import WorkerRunner`` imports
+keep working, and hosts the deprecated :class:`PipelineRunner` alias.
+New code should import :class:`~pipecat.workers.runner.WorkerRunner`
+from :mod:`pipecat.workers.runner`.
+&quot;&quot;&quot;
+
+from pipecat.utils.deprecation import deprecated
+from pipecat.workers.runner import WorkerRunner
+
+__all__ = [&quot;PipelineRunner&quot;, &quot;WorkerRunner&quot;]
+
+
+@deprecated(
+    &quot;`PipelineRunner` is deprecated since 1.3.0 and will be removed in 2.0.0. &quot;
+    &quot;Use `WorkerRunner` instead.&quot;
+)
+class PipelineRunner(WorkerRunner):
+    &quot;&quot;&quot;Deprecated alias for :class:`~pipecat.workers.runner.WorkerRunner`.
+
+    .. deprecated:: 1.3.0
+        Use :class:`~pipecat.workers.runner.WorkerRunner` instead.
+        Will be removed in 2.0.0. The :class:`PipelineRunner` now runs workers
+        (of which :class:`~pipecat.pipeline.worker.PipelineWorker` is one kind),
+        not just pipelines.
+    &quot;&quot;&quot;
+
+    pass</code></pre></div><div class="notes"><ol><li data-idx="6" data-n="8"><span class="ln">L7–14</span>Docstring: the runner moved to <code>pipecat.workers.runner</code>.</li><li data-idx="16" data-n="1"><span class="ln">L17</span>The PEP 702 decorator helper.</li><li data-idx="17" data-n="1"><span class="ln">L18</span>Re-export, so <code>from pipecat.pipeline.runner import WorkerRunner</code> works too.</li><li data-idx="19" data-n="1"><span class="ln">L20</span>Public names.</li><li data-idx="22" data-n="4"><span class="ln">L23–26</span>Warning text in the repo's canonical template: <i>`X` is deprecated since A and will be removed in B. Use `Y` instead.</i></li><li data-idx="26" data-n="1"><span class="ln">L27</span>Empty subclass = drop-in alias.</li><li data-idx="31" data-n="2"><span class="ln">L32–33</span>Why the rename: the runner runs <i>workers</i> (PipelineWorker is one kind), not just pipelines.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="anim" id="anim-runner-lifecycle"><div class="ah"><b>🎞️ WorkerRunner: bus + registry, add_workers(), run(), shutdown</b><span class="badge">in-page animation</span><a class="vid" href="videos/runner-lifecycle.mp4" target="_blank">🎬 MP4 version</a></div><div class="stage"></div><div class="cap"></div><div class="ctl"><button class="play">▶ Play</button><button class="prev">◀ Prev</button><button class="next">Next ▶</button><button class="restart">↺ Restart</button><div class="bar"><i></i></div><label style="font-size:13px">speed <select class="speed"><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select></label></div><script type="application/json">{"id": "runner-lifecycle", "title": "WorkerRunner: bus + registry, add_workers(), run(), shutdown", "w": 1000, "h": 330, "stepMs": 2800, "nodes": [{"id": "r", "label": "WorkerRunner", "sub": "created", "x": 140, "y": 160, "w": 170, "color": "#2f9e44"}, {"id": "bus", "label": "AsyncQueueBus", "sub": "WorkerBus", "x": 440, "y": 70, "w": 160, "color": "#862e9c"}, {"id": "reg", "label": "WorkerRegistry", "x": 440, "y": 250, "w": 160, "color": "#5f3dc4"}, {"id": "w", "label": "PipelineWorker", "sub": "idle", "x": 760, "y": 160, "w": 170, "color": "#7048e8"}, {"id": "sig", "label": "Ctrl+C", "sub": "SIGINT", "x": 140, "y": 290, "w": 110, "color": "#c92a2a"}], "edges": [["r", "bus"], ["r", "reg"], ["r", "w"], ["w", "bus", {"off": 0}], ["sig", "r"]], "steps": [{"caption": "<code>WorkerRunner(handle_sigint=...)</code> creates a <code>TaskManager</code>, an in-process <code>AsyncQueueBus</code> (unless you pass a bus) and a <code>WorkerRegistry</code>.", "active": ["r", "bus", "reg"]}, {"caption": "<code>await runner.add_workers(worker)</code> \u2192 <code>worker.attach(registry, bus, worker_runner)</code> \u2192 the worker <b>subscribes to the bus</b>.", "active": ["w"], "set": {"w": "attached"}, "moves": [{"from": "r", "to": "w", "label": "attach()", "color": "#d0bfff", "dur": 0.5}, {"from": "w", "to": "bus", "label": "subscribe", "color": "#d0bfff", "d": 0.5, "dur": 0.5}]}, {"caption": "\u2026and the runner <code>registry.watch(worker.name, ...)</code>s it, so it hears when it's ready.", "moves": [{"from": "r", "to": "reg", "label": "watch(name)", "color": "#d0bfff"}]}, {"caption": "<code>await runner.run()</code> \u2192 <code>_setup_session()</code> starts each entry: <code>create_task(_run_worker(worker))</code> \u2192 <code>worker.run(WorkerParams(task_manager))</code>.", "set": {"r": "running", "w": "running"}, "moves": [{"from": "r", "to": "w", "label": "run(WorkerParams)", "color": "#ffd43b"}]}, {"caption": "<code>on_ready</code> event fires. The runner now just waits on <code>_shutdown_event</code>.", "active": ["r"], "set": {"r": "waiting for shutdown"}}, {"caption": "The pipeline ends (EndFrame). In <code>_run_worker</code>'s <code>finally</code>: no other root worker running and <code>auto_end=True</code> \u2192 <code>_shutdown_event.set()</code>.", "set": {"w": "finished"}, "moves": [{"from": "w", "to": "r", "label": "done", "color": "#dee2e6"}]}, {"caption": "Shutdown: <code>_cancel_spawned_workers()</code>, <code>cleanup()</code>, <code>bus.stop()</code>, optional GC, dangling-task report. <code>run()</code> returns.", "active": ["r", "bus"], "set": {"r": "finished \u2705", "bus": "stopped"}}, {"caption": "Alternative ending: <kbd>Ctrl+C</kbd> \u2192 <code>_sig_handler()</code> \u2192 <code>cancel(reason=\"interrupt signal\")</code> \u2192 workers get cancelled.", "active": ["sig", "r"], "moves": [{"from": "sig", "to": "r", "label": "SIGINT", "color": "#ff8787"}]}]}</script></div>
+<h2>WorkerRunner (workers/runner.py), block by block</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/workers/runner.py</span><span class="r">lines 83–107</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/workers/runner.py#L83-L107" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="83" class="">83</span><span data-l="84" class="">84</span><span data-l="85" class="">85</span><span data-l="86" class="">86</span><span data-l="87" class="">87</span><span data-l="88" class="">88</span><span data-l="89" class="">89</span><span data-l="90" class="">90</span><span data-l="91" class="">91</span><span data-l="92" class="">92</span><span data-l="93" class="">93</span><span data-l="94" class="">94</span><span data-l="95" class="">95</span><span data-l="96" class="">96</span><span data-l="97" class="">97</span><span data-l="98" class="">98</span><span data-l="99" class="">99</span><span data-l="100" class="">100</span><span data-l="101" class="">101</span><span data-l="102" class="">102</span><span data-l="103" class="">103</span><span data-l="104" class="">104</span><span data-l="105" class="">105</span><span data-l="106" class="">106</span><span data-l="107" class="">107</span></div><pre class="code"><code class="language-python">class WorkerRunner(BaseObject, BusSubscriber):
+    &quot;&quot;&quot;Manages worker execution.
+
+    Provides a high-level interface for running workers with
+    automatic signal handling (SIGINT/SIGTERM), optional garbage
+    collection, proper cleanup of resources, and a worker bus + registry
+    for multi-worker orchestration.
+
+    Two entry points:
+
+    - :meth:`add_workers(*workers)` — register one or more workers on the
+      runner&#x27;s bus and start them in the background. Workers run
+      concurrently and remaining workers are cancelled when the runner
+      ends.
+    - :meth:`run` — block until the runner ends. By default
+      (``auto_end=True``) the runner ends once every root worker has
+      finished; pass ``auto_end=False`` to keep the runner up until
+      :meth:`end` / :meth:`cancel` is called.
+
+    Event handlers available:
+
+    - ``on_ready`` — fired after the runner has finished its
+      initialization and any added workers have been started.
+    - ``on_error`` — fired when starting an added worker fails.
+    &quot;&quot;&quot;</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L83</span>BaseObject (events, tasks) + BusSubscriber (can receive bus messages).</li><li data-idx="8" data-n="10"><span class="ln">L91–100</span>The whole API: <code>add_workers(*workers)</code> and <code>run()</code>.</li><li data-idx="21" data-n="1"><span class="ln">L104</span>Event: runner initialized, workers started.</li><li data-idx="23" data-n="1"><span class="ln">L106</span>Event: starting a worker failed.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/workers/runner.py</span> · <b>WorkerRunner.__init__</b><span class="r">lines 109–169</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/workers/runner.py#L109-L169" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="109" class="">109</span><span data-l="110" class="">110</span><span data-l="111" class="">111</span><span data-l="112" class="">112</span><span data-l="113" class="">113</span><span data-l="114" class="">114</span><span data-l="115" class="">115</span><span data-l="116" class="">116</span><span data-l="117" class="">117</span><span data-l="118" class="">118</span><span data-l="119" class="">119</span><span data-l="120" class="">120</span><span data-l="121" class="skip">121-141</span><span data-l="142" class="">142</span><span data-l="143" class="">143</span><span data-l="144" class="">144</span><span data-l="145" class="">145</span><span data-l="146" class="">146</span><span data-l="147" class="">147</span><span data-l="148" class="">148</span><span data-l="149" class="">149</span><span data-l="150" class="">150</span><span data-l="151" class="">151</span><span data-l="152" class="">152</span><span data-l="153" class="">153</span><span data-l="154" class="">154</span><span data-l="155" class="">155</span><span data-l="156" class="">156</span><span data-l="157" class="">157</span><span data-l="158" class="">158</span><span data-l="159" class="">159</span><span data-l="160" class="">160</span><span data-l="161" class="">161</span><span data-l="162" class="">162</span><span data-l="163" class="">163</span><span data-l="164" class="">164</span><span data-l="165" class="">165</span><span data-l="166" class="">166</span><span data-l="167" class="">167</span><span data-l="168" class="">168</span><span data-l="169" class="">169</span></div><pre class="code"><code class="language-python">    def __init__(
+        self,
+        *,
+        name: str | None = None,
+        bus: WorkerBus | None = None,
+        handle_sigint: bool = True,
+        handle_sigterm: bool = False,
+        force_gc: bool = False,
+        check_dangling_tasks: bool = True,
+        loop: asyncio.AbstractEventLoop | None = None,
+        task_manager: BaseTaskManager | None = None,
+    ):
+        # 📄 docstring hidden (lines 121-141), see repo
+        task_manager = task_manager or TaskManager(loop=loop or asyncio.get_running_loop())
+        super().__init__(name=name or f&quot;runner-{uuid.uuid4().hex[:8]}&quot;, task_manager=task_manager)
+
+        self._bus: WorkerBus = bus or AsyncQueueBus()
+        self._registry = WorkerRegistry(runner_name=self.name)
+        self._check_dangling_tasks = check_dangling_tasks
+
+        if loop is not None:
+            warn_deprecated(
+                &quot;`loop` is deprecated since 1.5.0 and will be removed in 2.0.0. &quot;
+                &quot;Use `task_manager` instead.&quot;,
+                stacklevel=2,
+            )
+
+        self._entries: dict[str, _WorkerEntry] = {}
+        self._known_runners: set[str] = set()
+        self._running: bool = False
+        self._auto_end: bool = True
+        self._cancel_reason: str | None = None
+        self._shutdown_event = asyncio.Event()
+        self._sig_task: asyncio.Task | None = None
+
+        self._handle_sigint = handle_sigint
+        self._handle_sigterm = handle_sigterm
+        self._force_gc = force_gc
+
+        self._register_event_handler(&quot;on_ready&quot;)
+        self._register_event_handler(&quot;on_error&quot;)</code></pre></div><div class="notes"><ol><li data-idx="5" data-n="1"><span class="ln">L114</span>Ctrl+C handled for you (examples pass <code>runner_args.handle_sigint</code>).</li><li data-idx="6" data-n="1"><span class="ln">L115</span>SIGTERM off by default.</li><li data-idx="9" data-n="1"><span class="ln">L118</span>Deprecated since 1.5.0, use <code>task_manager</code>.</li><li data-idx="13" data-n="1"><span class="ln">L142</span>One TaskManager tracks all asyncio tasks, so nothing leaks.</li><li data-idx="14" data-n="1"><span class="ln">L143</span>Auto name like <code>runner-1a2b3c4d</code>.</li><li data-idx="16" data-n="1"><span class="ln">L145</span>⭐ Default bus is in-process.</li><li data-idx="17" data-n="1"><span class="ln">L146</span>⭐ Tracks workers (local + remote).</li><li data-idx="27" data-n="1"><span class="ln">L156</span>name → worker entry.</li><li data-idx="32" data-n="1"><span class="ln">L161</span><code>run()</code> waits on this.</li><li data-idx="39" data-n="2"><span class="ln">L168–169</span>Events.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/workers/runner.py</span> · <b>WorkerRunner.add_workers</b><span class="r">lines 197–233</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/workers/runner.py#L197-L233" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="197" class="">197</span><span data-l="198" class="skip">198-215</span><span data-l="216" class="">216</span><span data-l="217" class="">217</span><span data-l="218" class="">218</span><span data-l="219" class="">219</span><span data-l="220" class="">220</span><span data-l="221" class="">221</span><span data-l="222" class="">222</span><span data-l="223" class="">223</span><span data-l="224" class="">224</span><span data-l="225" class="">225</span><span data-l="226" class="">226</span><span data-l="227" class="">227</span><span data-l="228" class="">228</span><span data-l="229" class="">229</span><span data-l="230" class="">230</span><span data-l="231" class="">231</span><span data-l="232" class="">232</span><span data-l="233" class="">233</span></div><pre class="code"><code class="language-python">    async def add_workers(self, *workers: BaseWorker) -&gt; None:
+        # 📄 docstring hidden (lines 198-215), see repo
+        for worker in workers:
+            if worker.name in self._entries:
+                logger.error(
+                    f&quot;WorkerRunner &#x27;{self}&#x27;: worker &#x27;{worker.name}&#x27; already exists, skipping&quot;
+                )
+                continue
+            # ``attach`` is async because it also subscribes the worker
+            # to the bus — eager subscription is required so workers
+            # added later are listening before earlier workers emit
+            # their first messages.
+            await worker.attach(registry=self._registry, bus=self._bus, worker_runner=self)
+            await self._registry.watch(worker.name, self._on_local_worker_ready)
+            entry = _WorkerEntry(worker=worker)
+            self._entries[worker.name] = entry
+            logger.debug(f&quot;WorkerRunner &#x27;{self}&#x27;: added worker &#x27;{worker.name}&#x27;&quot;)
+
+            if self._running:
+                await self._start_worker(entry)</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="1"><span class="ln">L216</span>Loop over workers.</li><li data-idx="3" data-n="5"><span class="ln">L217–221</span>Names must be unique; duplicates are skipped with an error log.</li><li data-idx="12" data-n="1"><span class="ln">L226</span>Give the worker the bus + registry; it subscribes to the bus immediately.</li><li data-idx="13" data-n="1"><span class="ln">L227</span>Hear when it becomes ready.</li><li data-idx="14" data-n="2"><span class="ln">L228–229</span>Store it.</li><li data-idx="18" data-n="2"><span class="ln">L232–233</span>Runner already running? Start the worker right now (long-lived servers).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/workers/runner.py</span> · <b>WorkerRunner.run</b><span class="r">lines 235–316</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/workers/runner.py#L235-L316" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="235" class="">235</span><span data-l="236" class="">236</span><span data-l="237" class="">237</span><span data-l="238" class="">238</span><span data-l="239" class="">239</span><span data-l="240" class="">240</span><span data-l="241" class="skip">241-265</span><span data-l="266" class="">266</span><span data-l="267" class="">267</span><span data-l="268" class="">268</span><span data-l="269" class="">269</span><span data-l="270" class="">270</span><span data-l="271" class="">271</span><span data-l="272" class="">272</span><span data-l="273" class="">273</span><span data-l="274" class="">274</span><span data-l="275" class="">275</span><span data-l="276" class="">276</span><span data-l="277" class="">277</span><span data-l="278" class="">278</span><span data-l="279" class="">279</span><span data-l="280" class="">280</span><span data-l="281" class="">281</span><span data-l="282" class="">282</span><span data-l="283" class="">283</span><span data-l="284" class="">284</span><span data-l="285" class="">285</span><span data-l="286" class="">286</span><span data-l="287" class="">287</span><span data-l="288" class="">288</span><span data-l="289" class="">289</span><span data-l="290" class="">290</span><span data-l="291" class="">291</span><span data-l="292" class="">292</span><span data-l="293" class="">293</span><span data-l="294" class="">294</span><span data-l="295" class="">295</span><span data-l="296" class="">296</span><span data-l="297" class="">297</span><span data-l="298" class="">298</span><span data-l="299" class="">299</span><span data-l="300" class="">300</span><span data-l="301" class="">301</span><span data-l="302" class="">302</span><span data-l="303" class="">303</span><span data-l="304" class="">304</span><span data-l="305" class="">305</span><span data-l="306" class="">306</span><span data-l="307" class="">307</span><span data-l="308" class="">308</span><span data-l="309" class="">309</span><span data-l="310" class="">310</span><span data-l="311" class="">311</span><span data-l="312" class="">312</span><span data-l="313" class="">313</span><span data-l="314" class="">314</span><span data-l="315" class="">315</span><span data-l="316" class="">316</span></div><pre class="code"><code class="language-python">    async def run(
+        self,
+        worker: BaseWorker | None = None,
+        *,
+        auto_end: bool = True,
+    ) -&gt; None:
+        # 📄 docstring hidden (lines 241-265), see repo
+        if worker is not None:
+            warn_deprecated(
+                &quot;`WorkerRunner.run(worker)` is deprecated since 1.3.0 and will be removed in &quot;
+                &quot;2.0.0. Use `WorkerRunner.add_workers()` before `run()` instead.&quot;,
+                stacklevel=2,
+            )
+
+        logger.debug(f&quot;WorkerRunner &#x27;{self}&#x27;: started running&quot;)
+        self._auto_end = auto_end
+        self._shutdown_event.clear()
+
+        # A worker passed here is added like any other: ``add_workers``
+        # attaches it to the bus and registry, and ``_setup_session`` then
+        # starts every entry through the same code path.
+        if worker is not None:
+            await self.add_workers(worker)
+
+        await self._setup_session()
+        await self._call_event_handler(&quot;on_ready&quot;)
+
+        # Wait for shutdown. With ``auto_end=True``, ``_run_worker`` sets
+        # ``_shutdown_event`` once the last root worker finishes.
+        try:
+            await self._shutdown_event.wait()
+        except asyncio.CancelledError:
+            pass
+
+        try:
+            # Cancel any worker still going and wait for it to finish.
+            await self._cancel_spawned_workers()
+
+            # Cleanup base object.
+            await self.cleanup()
+
+            # If we are cancelling through a signal, make sure we wait for it so
+            # everything gets cleaned up nicely.
+            if self._sig_task:
+                await self._sig_task
+        finally:
+            await self._bus.stop()
+            self._running = False
+
+        if self._force_gc:
+            await self._gc_collect()
+
+        # Report dangling tasks on the shared task manager after everything has
+        # been torn down. Workers sharing this task manager leave the report to
+        # us; only workers with their own task manager report themselves.
+        self._print_dangling_tasks()
+
+        logger.debug(f&quot;WorkerRunner &#x27;{self}&#x27;: finished running&quot;)</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="1"><span class="ln">L239</span>End automatically when all root workers finish.</li><li data-idx="7" data-n="6"><span class="ln">L266–271</span>Old style <code>run(worker)</code> → deprecation warning.</li><li data-idx="16" data-n="1"><span class="ln">L275</span>Reset.</li><li data-idx="24" data-n="1"><span class="ln">L283</span>Start all queued workers (each via <code>_start_worker</code>).</li><li data-idx="25" data-n="1"><span class="ln">L284</span>Fire on_ready.</li><li data-idx="30" data-n="1"><span class="ln">L289</span>⭐ Block here for the whole session.</li><li data-idx="36" data-n="1"><span class="ln">L295</span>Cancel anything still running.</li><li data-idx="39" data-n="1"><span class="ln">L298</span>Cleanup.</li><li data-idx="43" data-n="2"><span class="ln">L302–303</span>If Ctrl+C started a cancel, wait for it to finish.</li><li data-idx="46" data-n="1"><span class="ln">L305</span>Stop the bus.</li><li data-idx="49" data-n="2"><span class="ln">L308–309</span>Optional garbage collection.</li><li data-idx="55" data-n="1"><span class="ln">L314</span>Warn about leaked asyncio tasks.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/workers/runner.py</span><span class="r">lines 456–486</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/workers/runner.py#L456-L486" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="456" class="">456</span><span data-l="457" class="skip">457</span><span data-l="458" class="">458</span><span data-l="459" class="">459</span><span data-l="460" class="">460</span><span data-l="461" class="">461</span><span data-l="462" class="">462</span><span data-l="463" class="">463</span><span data-l="464" class="">464</span><span data-l="465" class="">465</span><span data-l="466" class="">466</span><span data-l="467" class="">467</span><span data-l="468" class="">468</span><span data-l="469" class="skip">469</span><span data-l="470" class="">470</span><span data-l="471" class="">471</span><span data-l="472" class="">472</span><span data-l="473" class="">473</span><span data-l="474" class="">474</span><span data-l="475" class="">475</span><span data-l="476" class="">476</span><span data-l="477" class="">477</span><span data-l="478" class="">478</span><span data-l="479" class="">479</span><span data-l="480" class="">480</span><span data-l="481" class="">481</span><span data-l="482" class="">482</span><span data-l="483" class="">483</span><span data-l="484" class="">484</span><span data-l="485" class="">485</span><span data-l="486" class="">486</span></div><pre class="code"><code class="language-python">    async def _start_worker(self, entry: _WorkerEntry) -&gt; None:
+        # 📄 docstring hidden (lines 457), see repo
+        worker = entry.worker
+        logger.debug(f&quot;WorkerRunner &#x27;{self}&#x27;: starting worker &#x27;{worker.name}&#x27;&quot;)
+
+        entry.runner_task = self.create_task(
+            self._run_worker(worker),
+            f&quot;task_{worker.name}&quot;,
+        )
+        # Add the worker to event loop right away without needing to `await`.
+        await asyncio.sleep(0)
+
+    async def _run_worker(self, worker: BaseWorker) -&gt; None:
+        # 📄 docstring hidden (lines 469), see repo
+        try:
+            params = WorkerParams(task_manager=self.task_manager)
+            await worker.run(params)
+        except asyncio.CancelledError:
+            pass
+        finally:
+            # End the runner once every root worker has finished. The
+            # current worker&#x27;s task is still &quot;running&quot; (we&#x27;re inside its
+            # body), so exclude it from the check.
+            if self._auto_end and worker.parent is None:
+                others_running = any(
+                    e.runner_task is not None and not e.runner_task.done()
+                    for e in self._entries.values()
+                    if e.worker.parent is None and e.worker is not worker
+                )
+                if not others_running:
+                    self._shutdown_event.set()</code></pre></div><div class="notes"><ol><li data-idx="5" data-n="4"><span class="ln">L461–464</span>Each worker runs in its own asyncio task, managed by the TaskManager.</li><li data-idx="10" data-n="1"><span class="ln">L466</span>Yield once so the task actually starts.</li><li data-idx="15" data-n="1"><span class="ln">L471</span>Workers share the runner's task manager.</li><li data-idx="16" data-n="1"><span class="ln">L472</span>→ <code>PipelineWorker.run</code> from the previous page.</li><li data-idx="23" data-n="8"><span class="ln">L479–486</span>When the last root worker finishes → set the shutdown event → <code>run()</code> returns.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/workers/runner.py</span><span class="r">lines 538–564</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/workers/runner.py#L538-L564" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="538" class="">538</span><span data-l="539" class="skip">539</span><span data-l="540" class="">540</span><span data-l="541" class="">541</span><span data-l="542" class="">542</span><span data-l="543" class="">543</span><span data-l="544" class="">544</span><span data-l="545" class="">545</span><span data-l="546" class="">546</span><span data-l="547" class="">547</span><span data-l="548" class="skip">548</span><span data-l="549" class="">549</span><span data-l="550" class="">550</span><span data-l="551" class="">551</span><span data-l="552" class="">552</span><span data-l="553" class="">553</span><span data-l="554" class="">554</span><span data-l="555" class="">555</span><span data-l="556" class="">556</span><span data-l="557" class="skip">557</span><span data-l="558" class="">558</span><span data-l="559" class="">559</span><span data-l="560" class="">560</span><span data-l="561" class="">561</span><span data-l="562" class="skip">562</span><span data-l="563" class="">563</span><span data-l="564" class="">564</span></div><pre class="code"><code class="language-python">    def _setup_sigint(self) -&gt; None:
+        # 📄 docstring hidden (lines 539), see repo
+        try:
+            loop = asyncio.get_running_loop()
+            loop.add_signal_handler(signal.SIGINT, lambda *args: self._sig_handler())
+        except NotImplementedError:
+            # Windows fallback
+            signal.signal(signal.SIGINT, lambda s, f: self._sig_handler())
+
+    def _setup_sigterm(self) -&gt; None:
+        # 📄 docstring hidden (lines 548), see repo
+        try:
+            loop = asyncio.get_running_loop()
+            loop.add_signal_handler(signal.SIGTERM, lambda *args: self._sig_handler())
+        except NotImplementedError:
+            # Windows fallback
+            signal.signal(signal.SIGTERM, lambda s, f: self._sig_handler())
+
+    def _sig_handler(self) -&gt; None:
+        # 📄 docstring hidden (lines 557), see repo
+        if not self._sig_task:
+            self._sig_task = asyncio.create_task(self._sig_cancel())
+
+    async def _sig_cancel(self) -&gt; None:
+        # 📄 docstring hidden (lines 562), see repo
+        logger.warning(f&quot;WorkerRunner &#x27;{self}&#x27;: interruption detected, cancelling.&quot;)
+        await self.cancel(reason=&quot;interrupt signal&quot;)</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="1"><span class="ln">L542</span>Register Ctrl+C on the event loop.</li><li data-idx="5" data-n="2"><span class="ln">L543–544</span>Windows fallback to <code>signal.signal</code>.</li><li data-idx="18" data-n="3"><span class="ln">L556–558</span>Start one cancel task (only once).</li><li data-idx="26" data-n="1"><span class="ln">L564</span>Cancel everything with a reason.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="call tip"><span class="h">✅ Pattern to copy:</span><code>runner = WorkerRunner(handle_sigint=...)</code> → <code>await runner.add_workers(worker)</code> → register transport events → <code>await runner.run()</code>. All getting-started examples do exactly this.</div>
+
+<button class="donebtn" id="donebtn" data-id="runner">✅ Mark this page as read</button>
+<div class="navpn"><a href="04-task-and-pipeline-worker.html"><small>← Previous</small>⚙️ task.py → PipelineWorker</a><a class="n" href="06-workers.html"><small>Next →</small>👷 src/pipecat/workers/</a></div>
+<footer>Source: <a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f" target="_blank" rel="noopener">github.com/pipecat-ai/pipecat @ 33b076d79a874f56224bd90b13f656179452c99f</a> (committed 2026-12-04T10:03:46-03:00). Code excerpts © Daily, BSD 2-Clause License. Built offline; highlight.js bundled locally (BSD-3-Clause).</footer>
+</main></div><script src="assets/vendor/highlight.min.js"></script><script src="assets/app.js"></script></body></html>

@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>task.py → PipelineWorker · Pipecat Visual Guide</title>
+<link rel="stylesheet" href="assets/vendor/atom-one-dark.min.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><header class="top"><button class="burger" aria-label="menu">☰</button><a class="brand" href="index.html"><span>Pipecat</span> Visual Guide</a>
+<span class="prog" id="prog"></span><span class="sha" title="33b076d79a874f56224bd90b13f656179452c99f">pipecat-ai/pipecat @ 33b076d</span></header>
+<div class="layout"><nav class="side"><div class="grp">Start</div><a data-id="index" href="index.html" class=""><span class="num">🏠</span>Start here</a><div class="grp">Reading plan</div><a data-id="readme" href="01-readme.html" class=""><span class="num">1</span>README.md</a><a data-id="agents" href="02-agents-md.html" class=""><span class="num">2</span>AGENTS.md</a><a data-id="pipeline" href="03-pipeline.html" class=""><span class="num">3a</span>pipeline.py</a><a data-id="task" href="04-task-and-pipeline-worker.html" class="cur"><span class="num">3b</span>task.py → PipelineWorker</a><a data-id="runner" href="05-runner-and-worker-runner.html" class=""><span class="num">3c</span>runner.py → WorkerRunner</a><a data-id="workers" href="06-workers.html" class=""><span class="num">3d</span>src/pipecat/workers/</a><a data-id="examples" href="07-examples-getting-started.html" class=""><span class="num">4</span>examples/getting-started</a><a data-id="frames" href="08-frames-and-processors.html" class=""><span class="num">5</span>Frames + FrameProcessor</a><a data-id="transports" href="09-transports.html" class=""><span class="num">5b</span>Transports</a><a data-id="services" href="10-services-stt-llm-tts.html" class=""><span class="num">6a</span>Services: STT / LLM / TTS</a><a data-id="sarvam" href="11-sarvam-provider.html" class=""><span class="num">6b</span>Sarvam provider</a><div class="grp">Contribute</div><a data-id="contributing" href="12-contributing.html" class=""><span class="num">🤝</span>Contributing in depth</a><div class="grp">Extras</div><a data-id="videos" href="videos.html" class=""><span class="num">🎬</span>Animations &amp; videos</a></nav><main>
+<div class="crumb">Step 3b · for Praveen</div>
+<h1>⚙️ task.py → PipelineWorker</h1>
+<div class="meta"><span class="pill">⏱ 25 min</span><span class="pill">📄 src/pipecat/pipeline/task.py</span><span class="pill">📄 src/pipecat/pipeline/worker.py</span><span class="pill sha">commit 33b076d</span></div>
+<div class="toc" id="toc"></div>
+
+<div class="tldr"><b class="t">TL;DR, 30 SECONDS</b><ul><li><code>pipeline/task.py</code> is now only a <b>{nlines(P)}-line deprecation shim</b>. It re-exports names from <code>pipeline/worker.py</code>.</li><li>The real thing is <b>PipelineWorker</b> (in <code>worker.py</code>, {nlines(W)} lines). It runs your pipeline: setup → StartFrame → your frames → End/Stop/Cancel.</li><li><code>PipelineTask</code> still works but warns: <i>deprecated since 1.3.0, removed in 2.0.0, use PipelineWorker</i>.</li><li>worker.py is long, so it's explained <b>block by block</b> (key classes and methods), not literally every line.</li></ul></div>
+<h2>task.py, line by line</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/task.py</span><span class="r">lines 1–29</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/task.py#L1-L29" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1" class="">1</span><span data-l="2" class="">2</span><span data-l="3" class="">3</span><span data-l="4" class="">4</span><span data-l="5" class="">5</span><span data-l="6" class="">6</span><span data-l="7" class="">7</span><span data-l="8" class="">8</span><span data-l="9" class="">9</span><span data-l="10" class="">10</span><span data-l="11" class="">11</span><span data-l="12" class="">12</span><span data-l="13" class="">13</span><span data-l="14" class="">14</span><span data-l="15" class="">15</span><span data-l="16" class="">16</span><span data-l="17" class="">17</span><span data-l="18" class="">18</span><span data-l="19" class="">19</span><span data-l="20" class="">20</span><span data-l="21" class="">21</span><span data-l="22" class="">22</span><span data-l="23" class="">23</span><span data-l="24" class="">24</span><span data-l="25" class="">25</span><span data-l="26" class="">26</span><span data-l="27" class="">27</span><span data-l="28" class="">28</span><span data-l="29" class="">29</span></div><pre class="code"><code class="language-python">#
+# Copyright (c) 2024-2026, Daily
+#
+# SPDX-License-Identifier: BSD 2-Clause License
+#
+
+&quot;&quot;&quot;Deprecated module.
+
+.. deprecated:: 1.3.0
+    Import from :mod:`pipecat.pipeline.worker` instead. Constructing
+    :class:`PipelineTask` directly is also deprecated; use
+    :class:`~pipecat.pipeline.worker.PipelineWorker`. Will be removed in 2.0.0.
+&quot;&quot;&quot;
+
+from pipecat.pipeline.worker import (
+    IdleFrameObserver,
+    PipelineParams,
+    PipelineTask,
+    PipelineTaskParams,
+    PipelineWorker,
+)
+
+__all__ = [
+    &quot;IdleFrameObserver&quot;,
+    &quot;PipelineParams&quot;,
+    &quot;PipelineTask&quot;,
+    &quot;PipelineTaskParams&quot;,
+    &quot;PipelineWorker&quot;,
+]</code></pre></div><div class="notes"><ol><li data-idx="1" data-n="5"><span class="ln">L2–6</span>License header (BSD 2-Clause, Daily). Every file has it.</li><li data-idx="6" data-n="1"><span class="ln">L7</span>Module docstring = the migration note.</li><li data-idx="8" data-n="1"><span class="ln">L9</span>The deprecation directive (repo rule: lead with the replacement).</li><li data-idx="9" data-n="3"><span class="ln">L10–12</span>Import from <code>pipecat.pipeline.worker</code>; build <code>PipelineWorker</code>, not <code>PipelineTask</code>.</li><li data-idx="14" data-n="7"><span class="ln">L15–21</span>Re-export so old imports like <code>from pipecat.pipeline.task import PipelineParams</code> keep working.</li><li data-idx="22" data-n="1"><span class="ln">L23</span>Public names of this module.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="call hing"><span class="h">🗣️ Migration ek line mein:</span><code>from pipecat.pipeline.task import PipelineTask</code> → <code>from pipecat.pipeline.worker import PipelineWorker</code>. Constructor arguments stay the same.</div>
+<div class="anim" id="anim-worker-lifecycle"><div class="ah"><b>🎞️ PipelineWorker lifecycle: setup → StartFrame → your frames → EndFrame</b><span class="badge">in-page animation</span><a class="vid" href="videos/worker-lifecycle.mp4" target="_blank">🎬 MP4 version</a></div><div class="stage"></div><div class="cap"></div><div class="ctl"><button class="play">▶ Play</button><button class="prev">◀ Prev</button><button class="next">Next ▶</button><button class="restart">↺ Restart</button><div class="bar"><i></i></div><label style="font-size:13px">speed <select class="speed"><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select></label></div><script type="application/json">{"id": "worker-lifecycle", "title": "PipelineWorker lifecycle: setup \u2192 StartFrame \u2192 your frames \u2192 EndFrame", "w": 1000, "h": 360, "stepMs": 2900, "boxes": [{"x": 250, "y": 150, "w": 620, "h": 110, "t": "self._pipeline = Pipeline([rtvi?, your_pipeline], source, sink)", "color": "#b197fc"}], "nodes": [{"id": "app", "label": "Your code", "sub": "queue_frames()", "x": 90, "y": 70, "w": 140, "color": "#495057"}, {"id": "wk", "label": "PipelineWorker", "sub": "created", "x": 330, "y": 70, "w": 160, "color": "#2f9e44"}, {"id": "pq", "label": "_push_queue", "sub": "asyncio.Queue", "x": 90, "y": 205, "w": 140, "color": "#5f3dc4"}, {"id": "src", "label": "Source", "sub": "_source_push_frame", "x": 340, "y": 205, "w": 150, "color": "#7048e8"}, {"id": "user", "label": "your pipeline", "x": 560, "y": 205, "w": 150, "color": "#1c7ed6"}, {"id": "snk", "label": "Sink", "sub": "_sink_push_frame", "x": 780, "y": 205, "w": 150, "color": "#7048e8"}, {"id": "ev", "label": "events", "sub": "", "x": 780, "y": 70, "w": 190, "color": "#a61e4d"}], "edges": [["app", "pq"], ["pq", "src"], ["src", "user"], ["user", "snk"], ["snk", "ev"], ["app", "wk"]], "labels": [{"x": 20, "y": 335, "t": "Source = sees frames going UP (end/cancel requests, errors). Sink = sees frames reaching the END (start/end confirmed, heartbeats)."}], "steps": [{"caption": "<code>PipelineWorker(pipeline, params=...)</code>: wraps your pipeline between its own Source and Sink, sets up observers (RTVI, idle detector) and registers events.", "active": ["wk", "src", "snk"], "set": {"wk": "created"}}, {"caption": "The runner calls <code>run(params)</code> \u2192 <code>_setup_within_timeout()</code>: every processor's <code>setup()</code> runs (in background tasks).", "active": ["wk", "user"], "set": {"wk": "run() \u2192 setup"}}, {"caption": "<code>_create_tasks()</code> \u2192 <code>_start_pipeline()</code> builds a <code>StartFrame</code> (sample rates, metrics flags) and queues it into the pipeline.", "set": {"wk": "starting"}, "moves": [{"from": "src", "to": "user", "label": "StartFrame", "color": "#ffd43b"}]}, {"caption": "StartFrame reaches the Sink \u2192 <code>on_pipeline_started</code> fires \u2192 <code>BaseWorker.start()</code> registers the worker as ready. Heartbeats may start.", "active": ["snk", "ev"], "set": {"wk": "running", "ev": "on_pipeline_started"}, "moves": [{"from": "user", "to": "snk", "label": "StartFrame", "color": "#ffd43b", "dur": 0.5}, {"from": "snk", "to": "ev", "label": "started", "color": "#ffd43b", "d": 0.5, "dur": 0.5}]}, {"caption": "Now <code>_process_push_queue</code> drains what <b>you</b> queued with <code>worker.queue_frames([...])</code> into the pipeline, one by one.", "active": ["app", "pq"], "moves": [{"from": "app", "to": "pq", "label": "TTSSpeakFrame", "color": "#ff9f43", "dur": 0.4}, {"from": "pq", "to": "src", "label": "TTSSpeakFrame", "color": "#ff9f43", "d": 0.4, "dur": 0.3}, {"from": "src", "to": "user", "label": "TTSSpeakFrame", "color": "#ff9f43", "d": 0.7, "dur": 0.3}]}, {"caption": "You queue an <code>EndFrame</code>. The push task sends it, then <b>waits</b> (<code>_wait_for_pipeline_end</code>) until it reaches the sink.", "moves": [{"from": "pq", "to": "src", "label": "EndFrame", "color": "#dee2e6", "dur": 0.3}, {"from": "src", "to": "user", "label": "EndFrame", "color": "#dee2e6", "d": 0.3, "dur": 0.35}, {"from": "user", "to": "snk", "label": "EndFrame", "color": "#dee2e6", "d": 0.65, "dur": 0.35}]}, {"caption": "Sink sees EndFrame \u2192 <code>on_pipeline_finished</code> \u2192 <code>BaseWorker.stop()</code>; <code>_pipeline_end_event</code> is set; processors are cleaned up.", "active": ["snk", "ev"], "set": {"ev": "on_pipeline_finished", "wk": "finishing"}, "moves": [{"from": "snk", "to": "ev", "label": "finished", "color": "#dee2e6"}]}, {"caption": "<code>run()</code>'s <code>finally</code>: cancel heartbeat/idle tasks, report dangling tasks, cancel children, <code>_finished = True</code>. Done \u2705", "active": ["wk"], "set": {"wk": "finished \u2705"}}, {"caption": "Bonus: a processor can ask to end by pushing <code>EndWorkerFrame</code> <b>upstream</b>; Source catches it in <code>_source_push_frame</code> and queues a real <code>EndFrame</code>.", "active": ["src"], "moves": [{"from": "user", "to": "src", "label": "EndWorkerFrame", "color": "#ff8787", "up": true, "dur": 0.5}, {"from": "src", "to": "pq", "label": "EndFrame", "color": "#dee2e6", "up": true, "d": 0.5, "dur": 0.5}]}]}</script></div>
+<h2>worker.py: constants and params</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span><span class="r">lines 99–111</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L99-L111" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="99" class="">99</span><span data-l="100" class="">100</span><span data-l="101" class="">101</span><span data-l="102" class="">102</span><span data-l="103" class="">103</span><span data-l="104" class="">104</span><span data-l="105" class="">105</span><span data-l="106" class="">106</span><span data-l="107" class="">107</span><span data-l="108" class="">108</span><span data-l="109" class="">109</span><span data-l="110" class="">110</span><span data-l="111" class="">111</span></div><pre class="code"><code class="language-python">HEARTBEAT_SECS = 1.0
+HEARTBEAT_MONITOR_SECS = 10.0
+
+# How often a pipeline answering someone else&#x27;s flush says it is still working.
+FLUSH_PROGRESS_PERIOD_SECS = 1.0
+
+IDLE_TIMEOUT_SECS = 300
+
+CANCEL_TIMEOUT_SECS = 20.0
+
+SETUP_TIMEOUT_SECS = 20.0
+
+START_TIMEOUT_SECS = 20.0</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="2"><span class="ln">L99–100</span>Heartbeats (if enabled) every 1 s; warn if none for 10 s.</li><li data-idx="6" data-n="1"><span class="ln">L105</span>Idle = no user/bot speech frames for 300 s → <code>on_idle_timeout</code> (and cancel by default).</li><li data-idx="8" data-n="5"><span class="ln">L107–111</span>Timeouts for cancel, setup and start (20 s each).</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span> · <b>ProcessorUnusablePolicy</b><span class="r">lines 147–164</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L147-L164" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="147" class="">147</span><span data-l="148" class="skip">148-160</span><span data-l="161" class="">161</span><span data-l="162" class="">162</span><span data-l="163" class="">163</span><span data-l="164" class="">164</span></div><pre class="code"><code class="language-python">class ProcessorUnusablePolicy(Enum):
+    # 📄 docstring hidden (lines 148-160), see repo
+
+    CONTINUE = &quot;continue&quot;
+    END = &quot;end&quot;
+    CANCEL = &quot;cancel&quot;</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L147</span>What to do when a processor is permanently broken (e.g. a service with a bad API key).</li><li data-idx="3" data-n="1"><span class="ln">L162</span>Report and keep going (you might fail over).</li><li data-idx="4" data-n="1"><span class="ln">L163</span>Graceful end. All getting-started examples use <code>ProcessorUnusablePolicy.END</code>.</li><li data-idx="5" data-n="1"><span class="ln">L164</span>Stop immediately.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span> · <b>PipelineParams</b><span class="r">lines 167–208</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L167-L208" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="167" class="">167</span><span data-l="168" class="skip">168-193</span><span data-l="194" class="">194</span><span data-l="195" class="">195</span><span data-l="196" class="">196</span><span data-l="197" class="">197</span><span data-l="198" class="">198</span><span data-l="199" class="">199</span><span data-l="200" class="">200</span><span data-l="201" class="">201</span><span data-l="202" class="">202</span><span data-l="203" class="">203</span><span data-l="204" class="">204</span><span data-l="205" class="">205</span><span data-l="206" class="">206</span><span data-l="207" class="">207</span><span data-l="208" class="">208</span></div><pre class="code"><code class="language-python">class PipelineParams(BaseModel):
+    # 📄 docstring hidden (lines 168-193), see repo
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    audio_in_sample_rate: int = 16000
+    audio_out_sample_rate: int = 24000
+    enable_expressive_conversation: bool = False
+    expression_policy: ExpressionPolicy | None = None
+    enable_heartbeats: bool = False
+    enable_metrics: bool = False
+    enable_usage_metrics: bool = False
+    heartbeats_period_secs: float = HEARTBEAT_SECS
+    heartbeats_monitor_secs: float = HEARTBEAT_MONITOR_SECS
+    report_only_initial_ttfb: bool = False
+    send_initial_empty_metrics: bool = True
+    start_metadata: dict[str, Any] = Field(default_factory=dict)</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L167</span>Pydantic config (repo rule: config = BaseModel).</li><li data-idx="5" data-n="2"><span class="ln">L197–198</span>Defaults: 16 kHz in, 24 kHz out.</li><li data-idx="9" data-n="1"><span class="ln">L201</span>Heartbeat frames detect a stuck pipeline.</li><li data-idx="10" data-n="2"><span class="ln">L202–203</span>Turn on TTFB/processing and usage metrics (06-voice-agent does).</li><li data-idx="16" data-n="1"><span class="ln">L208</span>Extra metadata carried by the StartFrame.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>PipelineWorker: constructor (the important bits)</h2>
+<div class="cb"><div class="cbt">Signature (docstring hidden)</div><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span><span class="r">lines 294–332</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L294-L332" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="294" class="">294</span><span data-l="295" class="">295</span><span data-l="296" class="">296</span><span data-l="297" class="">297</span><span data-l="298" class="">298</span><span data-l="299" class="">299</span><span data-l="300" class="">300</span><span data-l="301" class="">301</span><span data-l="302" class="">302</span><span data-l="303" class="">303</span><span data-l="304" class="">304</span><span data-l="305" class="">305</span><span data-l="306" class="">306</span><span data-l="307" class="">307</span><span data-l="308" class="">308</span><span data-l="309" class="">309</span><span data-l="310" class="">310</span><span data-l="311" class="">311</span><span data-l="312" class="">312</span><span data-l="313" class="">313</span><span data-l="314" class="">314</span><span data-l="315" class="">315</span><span data-l="316" class="">316</span><span data-l="317" class="">317</span><span data-l="318" class="">318</span><span data-l="319" class="">319</span><span data-l="320" class="">320</span><span data-l="321" class="">321</span><span data-l="322" class="">322</span><span data-l="323" class="">323</span><span data-l="324" class="">324</span><span data-l="325" class="">325</span><span data-l="326" class="">326</span><span data-l="327" class="">327</span><span data-l="328" class="">328</span><span data-l="329" class="">329</span><span data-l="330" class="">330</span><span data-l="331" class="">331</span><span data-l="332" class="">332</span></div><pre class="code"><code class="language-python">    def __init__(
+        self,
+        pipeline: BasePipeline,
+        *,
+        active: bool = True,
+        additional_span_attributes: dict | None = None,
+        app_resources: Any = None,
+        bridged: tuple[str, ...] | None = None,
+        cancel_on_idle_timeout: bool = True,
+        cancel_runner_on_idle_timeout: bool = True,
+        cancel_timeout_secs: float = CANCEL_TIMEOUT_SECS,
+        capabilities: BotCapabilities | None = None,
+        check_dangling_tasks: bool = True,
+        clock: BaseClock | None = None,
+        conversation_id: str | None = None,
+        enable_tracing: bool = False,
+        enable_turn_tracking: bool = True,
+        handle_flush_frame: bool | None = None,
+        enable_rtvi: bool | None = None,
+        exclude_frames: tuple[type[Frame], ...] | None = None,
+        idle_timeout_frames: tuple[type[Frame], ...] = (
+            BotSpeakingFrame,
+            InterimTranscriptionFrame,
+            TranscriptionFrame,
+            UserSpeakingFrame,
+            UserStartedSpeakingFrame,
+        ),
+        idle_timeout_secs: float | None = IDLE_TIMEOUT_SECS,
+        name: str | None = None,
+        observers: list[BaseObserver] | None = None,
+        processor_unusable_policy: ProcessorUnusablePolicy = ProcessorUnusablePolicy.CONTINUE,
+        params: PipelineParams | None = None,
+        rtvi_processor: RTVIProcessor | None = None,
+        rtvi_observer_params: RTVIObserverParams | None = None,
+        setup_timeout_secs: float = SETUP_TIMEOUT_SECS,
+        start_timeout_secs: float = START_TIMEOUT_SECS,
+        task_manager: BaseTaskManager | None = None,
+        tool_resources: Any = None,
+    ):</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="1"><span class="ln">L296</span>The only required argument: your Pipeline.</li><li data-idx="7" data-n="1"><span class="ln">L301</span>Optional: connect this pipeline to the bus so other workers can exchange frames.</li><li data-idx="8" data-n="1"><span class="ln">L302</span>Idle → cancel (default True).</li><li data-idx="18" data-n="1"><span class="ln">L312</span>RTVI = protocol to talk to client SDKs. On by default when not bridged.</li><li data-idx="20" data-n="7"><span class="ln">L314–320</span>Which frames count as "activity".</li><li data-idx="29" data-n="1"><span class="ln">L323</span>Your observers (debug, metrics, Whisker).</li><li data-idx="30" data-n="1"><span class="ln">L324</span>See the enum above.</li><li data-idx="31" data-n="1"><span class="ln">L325</span>The params from above.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbt">End of __init__: wiring (comments kept, they're helpful)</div><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span><span class="r">lines 569–653</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L569-L653" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="569" class="">569</span><span data-l="570" class="">570</span><span data-l="571" class="">571</span><span data-l="572" class="">572</span><span data-l="573" class="">573</span><span data-l="574" class="">574</span><span data-l="575" class="">575</span><span data-l="576" class="">576</span><span data-l="577" class="">577</span><span data-l="578" class="">578</span><span data-l="579" class="">579</span><span data-l="580" class="">580</span><span data-l="581" class="">581</span><span data-l="582" class="">582</span><span data-l="583" class="">583</span><span data-l="584" class="">584</span><span data-l="585" class="">585</span><span data-l="586" class="">586</span><span data-l="587" class="">587</span><span data-l="588" class="">588</span><span data-l="589" class="">589</span><span data-l="590" class="">590</span><span data-l="591" class="">591</span><span data-l="592" class="">592</span><span data-l="593" class="">593</span><span data-l="594" class="">594</span><span data-l="595" class="">595</span><span data-l="596" class="">596</span><span data-l="597" class="">597</span><span data-l="598" class="">598</span><span data-l="599" class="">599</span><span data-l="600" class="">600</span><span data-l="601" class="">601</span><span data-l="602" class="">602</span><span data-l="603" class="">603</span><span data-l="604" class="">604</span><span data-l="605" class="">605</span><span data-l="606" class="">606</span><span data-l="607" class="">607</span><span data-l="608" class="">608</span><span data-l="609" class="">609</span><span data-l="610" class="">610</span><span data-l="611" class="">611</span><span data-l="612" class="">612</span><span data-l="613" class="">613</span><span data-l="614" class="">614</span><span data-l="615" class="">615</span><span data-l="616" class="">616</span><span data-l="617" class="">617</span><span data-l="618" class="">618</span><span data-l="619" class="">619</span><span data-l="620" class="">620</span><span data-l="621" class="">621</span><span data-l="622" class="">622</span><span data-l="623" class="">623</span><span data-l="624" class="">624</span><span data-l="625" class="">625</span><span data-l="626" class="">626</span><span data-l="627" class="">627</span><span data-l="628" class="">628</span><span data-l="629" class="">629</span><span data-l="630" class="">630</span><span data-l="631" class="">631</span><span data-l="632" class="">632</span><span data-l="633" class="">633</span><span data-l="634" class="">634</span><span data-l="635" class="">635</span><span data-l="636" class="">636</span><span data-l="637" class="">637</span><span data-l="638" class="">638</span><span data-l="639" class="">639</span><span data-l="640" class="">640</span><span data-l="641" class="">641</span><span data-l="642" class="">642</span><span data-l="643" class="">643</span><span data-l="644" class="">644</span><span data-l="645" class="">645</span><span data-l="646" class="">646</span><span data-l="647" class="">647</span><span data-l="648" class="">648</span><span data-l="649" class="">649</span><span data-l="650" class="">650</span><span data-l="651" class="">651</span><span data-l="652" class="">652</span><span data-l="653" class="">653</span></div><pre class="code"><code class="language-python">        # This is the idle event. When selected frames are pushed from any
+        # processor we consider the pipeline is not idle. We use an observer
+        # which will be listening any part of the pipeline.
+        self._idle_event = asyncio.Event()
+        self._idle_monitor_task: asyncio.Task | None = None
+        if self._idle_timeout_secs:
+            idle_frame_observer = IdleFrameObserver(
+                idle_event=self._idle_event,
+                idle_timeout_frames=idle_timeout_frames,
+            )
+            observers.append(idle_frame_observer)
+
+        # This event is used to indicate the StartFrame has been received at the
+        # end of the pipeline.
+        self._pipeline_start_event = asyncio.Event()
+
+        # This event is used to indicate a finalize frame (e.g. EndFrame,
+        # StopFrame) has been received at the end of the pipeline.
+        self._pipeline_end_event = asyncio.Event()
+
+        # When bridged, wrap the user pipeline with bus edge processors
+        # so frames tee onto the bus at the source/sink and incoming bus
+        # frames are injected back into the local pipeline. The edges
+        # read the worker&#x27;s bus lazily, so the bus only needs to be set
+        # (via ``attach()``) before ``run()`` is called.
+        if bridged is not None:
+            edge_source = _BusEdgeProcessor(
+                worker=self,
+                direction=FrameDirection.UPSTREAM,
+                exclude_frames=exclude_frames,
+                name=f&quot;{self}::EdgeSource&quot;,
+            )
+            edge_sink = _BusEdgeProcessor(
+                worker=self,
+                direction=FrameDirection.DOWNSTREAM,
+                exclude_frames=exclude_frames,
+                name=f&quot;{self}::EdgeSink&quot;,
+            )
+            pipeline = Pipeline([edge_source, pipeline, edge_sink])
+
+        # This is the final pipeline. It is composed of a source processor,
+        # followed by the user pipeline, and ending with a sink processor. The
+        # source allows us to receive and react to upstream frames, and the sink
+        # allows us to receive and react to downstream frames.
+        self._source = PipelineSource(self._source_push_frame, name=f&quot;{self}::Source&quot;)
+        self._sink = PipelineSink(self._sink_push_frame, name=f&quot;{self}::Sink&quot;)
+        # Only prepend the RTVIProcessor if we created it ourselves. When the
+        # user already placed it inside their pipeline we must not insert it
+        # again or it will appear twice in the frame chain.
+        processors = [self._rtvi, pipeline] if prepend_rtvi else [pipeline]
+        self._pipeline = Pipeline(processors, source=self._source, sink=self._sink)
+
+        # The worker observer acts as a proxy to the provided observers. This way,
+        # we only need to pass a single observer (using the StartFrame) which
+        # then just acts as a proxy.
+        self._observer = WorkerObserver(observers=observers)
+
+        # These events can be used to check which frames make it to the source
+        # or sink processors. Instead of calling the event handlers for every
+        # frame the user needs to specify which events they are interested
+        # in. This is mainly for efficiency reason because each event handler
+        # creates a worker and most likely you only care about one or two frame
+        # types.
+        self._reached_upstream_types: set[type[Frame]] = set()
+        self._reached_downstream_types: set[type[Frame]] = set()
+        self._register_event_handler(&quot;on_frame_reached_upstream&quot;)
+        self._register_event_handler(&quot;on_frame_reached_downstream&quot;)
+        self._register_event_handler(&quot;on_heartbeat_timeout&quot;)
+        self._register_event_handler(&quot;on_idle_timeout&quot;)
+        self._register_event_handler(&quot;on_pipeline_started&quot;)
+        self._register_event_handler(&quot;on_pipeline_finished&quot;)
+        self._register_event_handler(&quot;on_pipeline_flushed&quot;)
+        self._register_event_handler(&quot;on_pipeline_timeout&quot;)
+        self._register_event_handler(&quot;on_setup_timeout&quot;)
+        self._register_event_handler(&quot;on_pipeline_error&quot;)
+
+        # Bridge pipeline lifecycle to the BaseWorker lifecycle so the bus
+        # registry sees this worker as ready/finished.
+        @self.event_handler(&quot;on_pipeline_started&quot;)
+        async def on_started(_task, _frame):
+            await self.start()
+
+        @self.event_handler(&quot;on_pipeline_finished&quot;)
+        async def on_finished(_task, _frame):
+            await self.stop()</code></pre></div><div class="notes"><ol><li data-idx="3" data-n="8"><span class="ln">L572–579</span>Idle detection via an <b>observer</b> that watches the whole pipeline.</li><li data-idx="14" data-n="1"><span class="ln">L583</span>Set when StartFrame reaches the end.</li><li data-idx="18" data-n="1"><span class="ln">L587</span>Set when End/Stop/Cancel reaches the end.</li><li data-idx="25" data-n="14"><span class="ln">L594–607</span>Bridged: wrap your pipeline with bus edge processors (frames tee onto the bus).</li><li data-idx="44" data-n="1"><span class="ln">L613</span>⭐ Worker's own Source → its upstream frames go to <code>_source_push_frame</code>.</li><li data-idx="45" data-n="1"><span class="ln">L614</span>⭐ Worker's own Sink → frames reaching the end go to <code>_sink_push_frame</code>.</li><li data-idx="49" data-n="1"><span class="ln">L618</span>RTVI processor is prepended if the worker created it.</li><li data-idx="50" data-n="1"><span class="ln">L619</span>The final pipeline: a Pipeline <i>containing</i> your pipeline (nesting!).</li><li data-idx="55" data-n="1"><span class="ln">L624</span>One proxy observer fans out to all observers.</li><li data-idx="65" data-n="10"><span class="ln">L634–643</span>All the events you can hook with <code>@worker.event_handler(...)</code>.</li><li data-idx="78" data-n="3"><span class="ln">L647–649</span>Bridge to BaseWorker: pipeline started → <code>self.start()</code> (registered as ready on the bus).</li><li data-idx="82" data-n="3"><span class="ln">L651–653</span>Pipeline finished → <code>self.stop()</code>.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>Public API you will actually call</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span><span class="r">lines 823–843</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L823-L843" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="823" class="">823</span><span data-l="824" class="skip">824-828</span><span data-l="829" class="">829</span><span data-l="830" class="">830</span><span data-l="831" class="">831</span><span data-l="832" class="">832</span><span data-l="833" class="skip">833-841</span><span data-l="842" class="">842</span><span data-l="843" class="">843</span></div><pre class="code"><code class="language-python">    async def stop_when_done(self):
+        # 📄 docstring hidden (lines 824-828), see repo
+        logger.debug(f&quot;Task {self} scheduled to stop when done&quot;)
+        await self.queue_frame(EndFrame())
+
+    async def end(self, *, reason: str | None = None) -&gt; None:
+        # 📄 docstring hidden (lines 833-841), see repo
+        await self._drain_pipeline()
+        await super().end(reason=reason)</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L823</span>Graceful: queue an EndFrame after everything already queued.</li><li data-idx="3" data-n="1"><span class="ln">L830</span>Literally just that.</li><li data-idx="5" data-n="1"><span class="ln">L832</span>Drain in-flight frames first (<code>flush_pipeline</code>), then BaseWorker.end (bus message).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span><span class="r">lines 890–982</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L890-L982" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="890" class="">890</span><span data-l="891" class="skip">891-895</span><span data-l="896" class="">896</span><span data-l="897" class="">897</span><span data-l="898" class="">898</span><span data-l="899" class="">899</span><span data-l="900" class="skip">900-904</span><span data-l="905" class="">905</span><span data-l="906" class="">906</span><span data-l="907" class="">907</span><span data-l="908" class="">908</span><span data-l="909" class="">909</span><span data-l="910" class="">910</span><span data-l="911" class="">911</span><span data-l="912" class="">912</span><span data-l="913" class="">913</span><span data-l="914" class="">914</span><span data-l="915" class="">915</span><span data-l="916" class="">916</span><span data-l="917" class="">917</span><span data-l="918" class="">918</span><span data-l="919" class="">919</span><span data-l="920" class="">920</span><span data-l="921" class="">921</span><span data-l="922" class="">922</span><span data-l="923" class="">923</span><span data-l="924" class="">924</span><span data-l="925" class="">925</span><span data-l="926" class="">926</span><span data-l="927" class="">927</span><span data-l="928" class="">928</span><span data-l="929" class="">929</span><span data-l="930" class="">930</span><span data-l="931" class="">931</span><span data-l="932" class="">932</span><span data-l="933" class="">933</span><span data-l="934" class="">934</span><span data-l="935" class="">935</span><span data-l="936" class="">936</span><span data-l="937" class="">937</span><span data-l="938" class="">938</span><span data-l="939" class="">939</span><span data-l="940" class="">940</span><span data-l="941" class="">941</span><span data-l="942" class="">942</span><span data-l="943" class="">943</span><span data-l="944" class="">944</span><span data-l="945" class="">945</span><span data-l="946" class="">946</span><span data-l="947" class="">947</span><span data-l="948" class="">948</span><span data-l="949" class="skip">949-957</span><span data-l="958" class="">958</span><span data-l="959" class="">959</span><span data-l="960" class="">960</span><span data-l="961" class="">961</span><span data-l="962" class="">962</span><span data-l="963" class="">963</span><span data-l="964" class="">964</span><span data-l="965" class="">965</span><span data-l="966" class="">966</span><span data-l="967" class="">967</span><span data-l="968" class="skip">968-976</span><span data-l="977" class="">977</span><span data-l="978" class="">978</span><span data-l="979" class="">979</span><span data-l="980" class="">980</span><span data-l="981" class="">981</span><span data-l="982" class="">982</span></div><pre class="code"><code class="language-python">    async def cancel(self, *, reason: str | None = None):
+        # 📄 docstring hidden (lines 891-895), see repo
+        if not self._finished:
+            await self._cancel(reason=reason)
+
+    async def run(self, params: WorkerParams):
+        # 📄 docstring hidden (lines 900-904), see repo
+        if self.has_finished():
+            return
+
+        try:
+            # Set the worker up and start setting processors up. Processors
+            # are set up in the background, see _watch_pipeline_setup().
+            if not await self._setup_within_timeout(params):
+                # Nothing was pushed into the pipeline, so there is nothing to
+                # drain: release whatever was set up and give up.
+                await self._cleanup(cleanup_pipeline=True)
+                return
+
+            # Create the worker&#x27;s tasks and wait for the push task, which
+            # feeds frames to the very beginning of our pipeline (i.e. to
+            # our controlled source processor).
+            await self._create_tasks()
+
+            try:
+                # Wait for pipeline to finish.
+                await self._wait_for_pipeline_finished()
+            except asyncio.CancelledError:
+                logger.debug(f&quot;Pipeline worker {self} got cancelled from outside...&quot;)
+                # We have been cancelled from outside, let&#x27;s just cancel everything.
+                await self._cancel()
+                # Wait again for pipeline to finish. This time we have really
+                # cancelled, so it should really finish.
+                await self._wait_for_pipeline_finished()
+                # Re-raise in case there&#x27;s more cleanup to do.
+                raise
+        finally:
+            # We can reach this point for different reasons:
+            #
+            # 1. The pipeline worker has finished (try case).
+            # 2. By an asyncio worker cancellation (except case).
+            logger.debug(f&quot;Pipeline worker {self} is finishing...&quot;)
+            await self._cancel_tasks()
+            self._print_dangling_tasks()
+            await self._cancel_children()
+            self._finished = True
+            logger.debug(f&quot;Pipeline worker {self} has finished&quot;)
+
+    async def queue_frame(
+        self, frame: Frame, direction: FrameDirection = FrameDirection.DOWNSTREAM
+    ):
+        # 📄 docstring hidden (lines 949-957), see repo
+        if direction == FrameDirection.DOWNSTREAM:
+            await self._push_queue.put(frame)
+        else:
+            await self._sink.queue_frame(frame, direction)
+
+    async def queue_frames(
+        self,
+        frames: Iterable[Frame] | AsyncIterable[Frame],
+        direction: FrameDirection = FrameDirection.DOWNSTREAM,
+    ):
+        # 📄 docstring hidden (lines 968-976), see repo
+        if isinstance(frames, AsyncIterable):
+            async for frame in frames:
+                await self.queue_frame(frame, direction)
+        elif isinstance(frames, Iterable):
+            for frame in frames:
+                await self.queue_frame(frame, direction)</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L890</span>Immediate stop (CancelFrame).</li><li data-idx="5" data-n="1"><span class="ln">L899</span>Called by the WorkerRunner. Don't call it yourself in new code.</li><li data-idx="13" data-n="5"><span class="ln">L911–915</span>Setup all processors (timeout 20 s); if it fails, clean up and return.</li><li data-idx="22" data-n="1"><span class="ln">L920</span>Starts the push-queue task (which first pushes the StartFrame).</li><li data-idx="26" data-n="1"><span class="ln">L924</span>Block until the pipeline is done.</li><li data-idx="27" data-n="8"><span class="ln">L925–932</span>Cancelled from outside (e.g. runner cancel) → cancel the pipeline, wait again, re-raise.</li><li data-idx="36" data-n="10"><span class="ln">L934–943</span>Always: cancel internal tasks, print dangling tasks, cancel child workers, mark finished.</li><li data-idx="48" data-n="1"><span class="ln">L946</span>⭐ How you inject frames.</li><li data-idx="52" data-n="2"><span class="ln">L958–959</span>Downstream → into <code>_push_queue</code> (processed in order by the push task).</li><li data-idx="55" data-n="1"><span class="ln">L961</span>Upstream → injected at the sink, travels backwards.</li><li data-idx="57" data-n="1"><span class="ln">L963</span>Convenience: list or async iterator of frames.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>Internals: start, push loop, source &amp; sink handlers</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span> · <b>PipelineWorker._start_pipeline</b><span class="r">lines 1322–1345</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L1322-L1345" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1322" class="">1322</span><span data-l="1323" class="skip">1323-1330</span><span data-l="1331" class="">1331</span><span data-l="1332" class="">1332</span><span data-l="1333" class="">1333</span><span data-l="1334" class="">1334</span><span data-l="1335" class="">1335</span><span data-l="1336" class="">1336</span><span data-l="1337" class="">1337</span><span data-l="1338" class="">1338</span><span data-l="1339" class="">1339</span><span data-l="1340" class="">1340</span><span data-l="1341" class="">1341</span><span data-l="1342" class="">1342</span><span data-l="1343" class="">1343</span><span data-l="1344" class="">1344</span><span data-l="1345" class="">1345</span></div><pre class="code"><code class="language-python">    async def _start_pipeline(self) -&gt; bool:
+        # 📄 docstring hidden (lines 1323-1330), see repo
+        # Processors read the pipeline configuration from FrameProcessorSetup,
+        # but the deprecated StartFrame fields carry it until they are removed,
+        # so that a processor still reading one gets the configured value.
+        frame = StartFrame(
+            audio_in_sample_rate=self._params.audio_in_sample_rate,
+            audio_out_sample_rate=self._params.audio_out_sample_rate,
+            enable_metrics=self._params.enable_metrics,
+            enable_tracing=self._enable_tracing,
+            enable_usage_metrics=self._params.enable_usage_metrics,
+            report_only_initial_ttfb=self._params.report_only_initial_ttfb,
+            tracing_context=self._tracing_context,
+        )
+        frame.metadata = self._create_start_metadata()
+        await self._pipeline.queue_frame(frame)
+        return await self._wait_for_pipeline_start(frame)</code></pre></div><div class="notes"><ol><li data-idx="5" data-n="8"><span class="ln">L1334–1341</span>Build the StartFrame from params (the deprecated StartFrame fields still carry config for old processors).</li><li data-idx="14" data-n="1"><span class="ln">L1343</span>Attach start metadata.</li><li data-idx="15" data-n="1"><span class="ln">L1344</span>Send it in.</li><li data-idx="16" data-n="1"><span class="ln">L1345</span>Wait until it reaches the sink (or time out → <code>on_pipeline_timeout</code>).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span> · <b>PipelineWorker._process_push_queue</b><span class="r">lines 1563–1591</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L1563-L1591" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1563" class="">1563</span><span data-l="1564" class="skip">1564-1569</span><span data-l="1570" class="">1570</span><span data-l="1571" class="">1571</span><span data-l="1572" class="">1572</span><span data-l="1573" class="">1573</span><span data-l="1574" class="">1574</span><span data-l="1575" class="">1575</span><span data-l="1576" class="">1576</span><span data-l="1577" class="">1577</span><span data-l="1578" class="">1578</span><span data-l="1579" class="">1579</span><span data-l="1580" class="">1580</span><span data-l="1581" class="">1581</span><span data-l="1582" class="">1582</span><span data-l="1583" class="">1583</span><span data-l="1584" class="">1584</span><span data-l="1585" class="">1585</span><span data-l="1586" class="">1586</span><span data-l="1587" class="">1587</span><span data-l="1588" class="">1588</span><span data-l="1589" class="">1589</span><span data-l="1590" class="">1590</span><span data-l="1591" class="">1591</span></div><pre class="code"><code class="language-python">    async def _process_push_queue(self):
+        # 📄 docstring hidden (lines 1564-1569), see repo
+        # No other frame goes in before the pipeline has started; one that
+        # hasn&#x27;t started is only cleaned up.
+        running = await self._wait_for_start_task()
+
+        if running:
+            self._maybe_start_idle_task()
+
+        if running and self._params.enable_metrics and self._params.send_initial_empty_metrics:
+            await self._pipeline.queue_frame(self._initial_metrics_frame())
+
+        # A pipeline that never started can&#x27;t process anything we push into it,
+        # so skip straight to cleanup.
+        cleanup_pipeline = True
+        while running:
+            frame = await self._push_queue.get()
+            await self._pipeline.queue_frame(frame)
+            if isinstance(frame, (CancelFrame, EndFrame, StopFrame)):
+                await self._wait_for_pipeline_end(frame)
+            running = not isinstance(frame, (CancelFrame, EndFrame, StopFrame))
+            cleanup_pipeline = not isinstance(frame, StopFrame)
+            self._push_queue.task_done()
+        await self._cleanup(cleanup_pipeline)</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="1"><span class="ln">L1572</span>Nothing of yours goes in before the pipeline has started.</li><li data-idx="7" data-n="1"><span class="ln">L1575</span>Start idle monitoring.</li><li data-idx="10" data-n="1"><span class="ln">L1578</span>Optional initial empty metrics frame.</li><li data-idx="15" data-n="8"><span class="ln">L1583–1590</span>The loop: take your frame, queue it into the pipeline.</li><li data-idx="18" data-n="2"><span class="ln">L1586–1587</span>For a terminal frame, wait until it has gone all the way through.</li><li data-idx="20" data-n="1"><span class="ln">L1588</span>Stop looping after a terminal frame.</li><li data-idx="21" data-n="1"><span class="ln">L1589</span>StopFrame = stop but keep processors alive (no cleanup).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span> · <b>PipelineWorker._source_push_frame</b><span class="r">lines 1646–1688</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L1646-L1688" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1646" class="">1646</span><span data-l="1647" class="skip">1647-1653</span><span data-l="1654" class="">1654</span><span data-l="1655" class="">1655</span><span data-l="1656" class="">1656</span><span data-l="1657" class="">1657</span><span data-l="1658" class="">1658</span><span data-l="1659" class="">1659</span><span data-l="1660" class="">1660</span><span data-l="1661" class="">1661</span><span data-l="1662" class="">1662</span><span data-l="1663" class="">1663</span><span data-l="1664" class="">1664</span><span data-l="1665" class="">1665</span><span data-l="1666" class="">1666</span><span data-l="1667" class="">1667</span><span data-l="1668" class="">1668</span><span data-l="1669" class="">1669</span><span data-l="1670" class="">1670</span><span data-l="1671" class="">1671</span><span data-l="1672" class="">1672</span><span data-l="1673" class="">1673</span><span data-l="1674" class="">1674</span><span data-l="1675" class="">1675</span><span data-l="1676" class="">1676</span><span data-l="1677" class="">1677</span><span data-l="1678" class="">1678</span><span data-l="1679" class="">1679</span><span data-l="1680" class="">1680</span><span data-l="1681" class="">1681</span><span data-l="1682" class="">1682</span><span data-l="1683" class="">1683</span><span data-l="1684" class="">1684</span><span data-l="1685" class="">1685</span><span data-l="1686" class="">1686</span><span data-l="1687" class="">1687</span><span data-l="1688" class="">1688</span></div><pre class="code"><code class="language-python">    async def _source_push_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 1647-1653), see repo
+        if isinstance(frame, tuple(self._reached_upstream_types)):
+            await self._call_event_handler(&quot;on_frame_reached_upstream&quot;, frame)
+
+        if isinstance(frame, EndWorkerFrame):
+            # Tell the worker we should end nicely.
+            logger.debug(f&quot;{self}: received end worker frame upstream {frame}&quot;)
+            await self.queue_frame(EndFrame(reason=frame.reason))
+        elif isinstance(frame, CancelWorkerFrame):
+            # Tell the worker we should end right away.
+            logger.debug(f&quot;{self}: received cancel worker frame upstream {frame}&quot;)
+            await self.queue_frame(CancelFrame(reason=frame.reason))
+        elif isinstance(frame, StopWorkerFrame):
+            # Tell the worker we should stop nicely.
+            logger.debug(f&quot;{self}: received stop worker frame upstream {frame}&quot;)
+            await self.queue_frame(StopFrame())
+        elif isinstance(frame, InterruptionWorkerFrame):
+            # Tell the worker we should interrupt the pipeline. Note that we are
+            # bypassing the push queue and directly queue into the
+            # pipeline. This is in case the push worker is blocked waiting for a
+            # pipeline-ending frame to finish traversing the pipeline.
+            logger.debug(f&quot;{self}: received interruption worker frame upstream {frame}&quot;)
+            await self._pipeline.queue_frame(InterruptionFrame())
+        elif isinstance(frame, ErrorFrame):
+            await self._call_event_handler(&quot;on_pipeline_error&quot;, frame)
+            # The deprecated `fatal` flag cancels whatever the unusable policy
+            # says. It goes away in 2.0.0, leaving the policy to decide alone.
+            if frame.fatal:
+                logger.error(f&quot;A fatal error occurred: {frame}&quot;)
+                await self._cancel(reason=f&quot;fatal error: {frame.error}&quot;)
+            elif frame.processor and not frame.processor.is_usable:
+                await self._handle_unusable_processor(frame.processor)
+            else:
+                logger.warning(f&quot;{self}: Something went wrong: {frame}&quot;)
+        elif isinstance(frame, PipelineFlushFrame) and self._handle_flush_frame:
+            await self._advance_flush_probe(frame, at_sink=False)</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="2"><span class="ln">L1654–1655</span>Fire <code>on_frame_reached_upstream</code> only for types you subscribed to (efficiency).</li><li data-idx="5" data-n="4"><span class="ln">L1657–1660</span>A processor asked to end → queue a real EndFrame from the top.</li><li data-idx="9" data-n="3"><span class="ln">L1661–1663</span>…asked to cancel → CancelFrame.</li><li data-idx="13" data-n="3"><span class="ln">L1665–1667</span>…asked to stop → StopFrame.</li><li data-idx="17" data-n="7"><span class="ln">L1669–1675</span>Interruption request → InterruptionFrame directly into the pipeline (bypasses push queue).</li><li data-idx="24" data-n="11"><span class="ln">L1676–1686</span>Errors: fire <code>on_pipeline_error</code>; fatal → cancel; unusable processor → apply the policy; else log a warning.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span> · <b>PipelineWorker._sink_push_frame</b><span class="r">lines 1711–1761</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L1711-L1761" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1711" class="">1711</span><span data-l="1712" class="skip">1712-1718</span><span data-l="1719" class="">1719</span><span data-l="1720" class="">1720</span><span data-l="1721" class="">1721</span><span data-l="1722" class="">1722</span><span data-l="1723" class="">1723</span><span data-l="1724" class="">1724</span><span data-l="1725" class="">1725</span><span data-l="1726" class="">1726</span><span data-l="1727" class="">1727</span><span data-l="1728" class="">1728</span><span data-l="1729" class="">1729</span><span data-l="1730" class="">1730</span><span data-l="1731" class="">1731</span><span data-l="1732" class="">1732</span><span data-l="1733" class="">1733</span><span data-l="1734" class="">1734</span><span data-l="1735" class="">1735</span><span data-l="1736" class="">1736</span><span data-l="1737" class="">1737</span><span data-l="1738" class="">1738</span><span data-l="1739" class="">1739</span><span data-l="1740" class="">1740</span><span data-l="1741" class="">1741</span><span data-l="1742" class="">1742</span><span data-l="1743" class="">1743</span><span data-l="1744" class="">1744</span><span data-l="1745" class="">1745</span><span data-l="1746" class="">1746</span><span data-l="1747" class="">1747</span><span data-l="1748" class="">1748</span><span data-l="1749" class="">1749</span><span data-l="1750" class="">1750</span><span data-l="1751" class="">1751</span><span data-l="1752" class="">1752</span><span data-l="1753" class="">1753</span><span data-l="1754" class="">1754</span><span data-l="1755" class="">1755</span><span data-l="1756" class="">1756</span><span data-l="1757" class="">1757</span><span data-l="1758" class="">1758</span><span data-l="1759" class="">1759</span><span data-l="1760" class="">1760</span><span data-l="1761" class="">1761</span></div><pre class="code"><code class="language-python">    async def _sink_push_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 1712-1718), see repo
+        if isinstance(frame, tuple(self._reached_downstream_types)):
+            await self._call_event_handler(&quot;on_frame_reached_downstream&quot;, frame)
+
+        # Heartbeats don&#x27;t count: they arrive whether or not the pipeline is
+        # doing anything, so counting them would make it always look busy.
+        if not isinstance(frame, HeartbeatFrame):
+            self._frames_reaching_sink += 1
+            if self._foreign_probes:
+                await self._report_flush_progress()
+
+        if isinstance(frame, StartFrame):
+            await self._call_event_handler(&quot;on_pipeline_started&quot;, frame)
+            await self._observer.on_pipeline_started()
+
+            # Start heartbeat tasks now that StartFrame has been processed
+            # by all processors in the pipeline
+            self._maybe_start_heartbeat_tasks()
+
+            self._pipeline_start_event.set()
+        elif isinstance(frame, EndFrame):
+            await self._call_event_handler(&quot;on_pipeline_finished&quot;, frame)
+            self._pipeline_end_event.set()
+        elif isinstance(frame, StopFrame):
+            await self._call_event_handler(&quot;on_pipeline_finished&quot;, frame)
+            self._pipeline_end_event.set()
+        elif isinstance(frame, CancelFrame):
+            self._pipeline_end_event.set()
+        elif isinstance(frame, HeartbeatFrame):
+            await self._heartbeat_queue.put(frame)
+        elif isinstance(frame, EndWorkerFrame):
+            logger.debug(f&quot;{self}: received end worker frame downstream {frame}&quot;)
+            await self.queue_frame(EndWorkerFrame(reason=frame.reason), FrameDirection.UPSTREAM)
+        elif isinstance(frame, StopWorkerFrame):
+            logger.debug(f&quot;{self}: received stop worker frame downstream {frame}&quot;)
+            await self.queue_frame(StopWorkerFrame(), FrameDirection.UPSTREAM)
+        elif isinstance(frame, CancelWorkerFrame):
+            logger.debug(f&quot;{self}: received cancel worker frame downstream {frame}&quot;)
+            await self.queue_frame(CancelWorkerFrame(reason=frame.reason), FrameDirection.UPSTREAM)
+        elif isinstance(frame, InterruptionWorkerFrame):
+            logger.debug(f&quot;{self}: received interruption worker frame downstream {frame}&quot;)
+            await self.queue_frame(InterruptionWorkerFrame(), FrameDirection.UPSTREAM)
+        elif isinstance(frame, PipelineFlushFrame) and self._handle_flush_frame:
+            await self._advance_flush_probe(frame, at_sink=True)</code></pre></div><div class="notes"><ol><li data-idx="8" data-n="1"><span class="ln">L1725</span>Counts real frames (heartbeats excluded).</li><li data-idx="12" data-n="9"><span class="ln">L1729–1737</span>StartFrame made it through every processor → <code>on_pipeline_started</code>, start heartbeats, set the start event.</li><li data-idx="21" data-n="3"><span class="ln">L1738–1740</span>EndFrame reached the end → <code>on_pipeline_finished</code>, set end event.</li><li data-idx="24" data-n="3"><span class="ln">L1741–1743</span>Same for StopFrame.</li><li data-idx="27" data-n="2"><span class="ln">L1744–1745</span>CancelFrame just sets the end event.</li><li data-idx="29" data-n="2"><span class="ln">L1746–1747</span>Heartbeat came back → the monitor knows the pipeline isn't stuck.</li><li data-idx="31" data-n="3"><span class="ln">L1748–1750</span>Worker frames pushed <i>downstream</i> get bounced back upstream so the Source handles them.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>The deprecated aliases (bottom of worker.py)</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/pipeline/worker.py</span><span class="r">lines 1868–1896</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/pipeline/worker.py#L1868-L1896" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1868" class="">1868</span><span data-l="1869" class="">1869</span><span data-l="1870" class="">1870</span><span data-l="1871" class="">1871</span><span data-l="1872" class="">1872</span><span data-l="1873" class="">1873</span><span data-l="1874" class="">1874</span><span data-l="1875" class="">1875</span><span data-l="1876" class="">1876</span><span data-l="1877" class="">1877</span><span data-l="1878" class="">1878</span><span data-l="1879" class="">1879</span><span data-l="1880" class="">1880</span><span data-l="1881" class="">1881</span><span data-l="1882" class="">1882</span><span data-l="1883" class="">1883</span><span data-l="1884" class="">1884</span><span data-l="1885" class="">1885</span><span data-l="1886" class="">1886</span><span data-l="1887" class="">1887</span><span data-l="1888" class="">1888</span><span data-l="1889" class="">1889</span><span data-l="1890" class="">1890</span><span data-l="1891" class="">1891</span><span data-l="1892" class="">1892</span><span data-l="1893" class="">1893</span><span data-l="1894" class="">1894</span><span data-l="1895" class="">1895</span><span data-l="1896" class="">1896</span></div><pre class="code"><code class="language-python">@deprecated(
+    &quot;`PipelineTask` is deprecated since 1.3.0 and will be removed in 2.0.0. &quot;
+    &quot;Use `PipelineWorker` instead.&quot;
+)
+class PipelineTask(PipelineWorker):
+    &quot;&quot;&quot;Deprecated alias for :class:`PipelineWorker`.
+
+    .. deprecated:: 1.3.0
+        Use :class:`PipelineWorker` instead. :class:`PipelineTask` will be removed
+        in 2.0.0.
+    &quot;&quot;&quot;
+
+    pass
+
+
+@deprecated(
+    &quot;`PipelineTaskParams` is deprecated since 1.3.0 and will be removed in 2.0.0. &quot;
+    &quot;Use `WorkerParams` instead.&quot;
+)
+@dataclass
+class PipelineTaskParams(WorkerParams):
+    &quot;&quot;&quot;Deprecated alias for :class:`~pipecat.workers.base_worker.WorkerParams`.
+
+    .. deprecated:: 1.3.0
+        Use :class:`~pipecat.workers.base_worker.WorkerParams` instead.
+        Will be removed in 2.0.0.
+    &quot;&quot;&quot;
+
+    pass</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="4"><span class="ln">L1868–1871</span>PEP 702 decorator from <code>pipecat.utils.deprecation</code>: emits a DeprecationWarning and lets IDEs flag usage.</li><li data-idx="4" data-n="1"><span class="ln">L1872</span>Subclass with no changes: 100% compatible.</li><li data-idx="20" data-n="1"><span class="ln">L1888</span>Old params name → <code>WorkerParams</code> (in workers/base_worker.py).</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="call q"><span class="h">❓ Question this answers:</span>Who starts and stops a pipeline, and how do I push frames in? PipelineWorker: <code>queue_frames()</code> in, events out, StartFrame first, End/Stop/Cancel last.</div>
+
+<button class="donebtn" id="donebtn" data-id="task">✅ Mark this page as read</button>
+<div class="navpn"><a href="03-pipeline.html"><small>← Previous</small>🔗 pipeline.py</a><a class="n" href="05-runner-and-worker-runner.html"><small>Next →</small>🏃 runner.py → WorkerRunner</a></div>
+<footer>Source: <a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f" target="_blank" rel="noopener">github.com/pipecat-ai/pipecat @ 33b076d79a874f56224bd90b13f656179452c99f</a> (committed 2026-12-04T10:03:46-03:00). Code excerpts © Daily, BSD 2-Clause License. Built offline; highlight.js bundled locally (BSD-3-Clause).</footer>
+</main></div><script src="assets/vendor/highlight.min.js"></script><script src="assets/app.js"></script></body></html>

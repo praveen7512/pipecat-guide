@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frames + FrameProcessor · Pipecat Visual Guide</title>
+<link rel="stylesheet" href="assets/vendor/atom-one-dark.min.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><header class="top"><button class="burger" aria-label="menu">☰</button><a class="brand" href="index.html"><span>Pipecat</span> Visual Guide</a>
+<span class="prog" id="prog"></span><span class="sha" title="33b076d79a874f56224bd90b13f656179452c99f">pipecat-ai/pipecat @ 33b076d</span></header>
+<div class="layout"><nav class="side"><div class="grp">Start</div><a data-id="index" href="index.html" class=""><span class="num">🏠</span>Start here</a><div class="grp">Reading plan</div><a data-id="readme" href="01-readme.html" class=""><span class="num">1</span>README.md</a><a data-id="agents" href="02-agents-md.html" class=""><span class="num">2</span>AGENTS.md</a><a data-id="pipeline" href="03-pipeline.html" class=""><span class="num">3a</span>pipeline.py</a><a data-id="task" href="04-task-and-pipeline-worker.html" class=""><span class="num">3b</span>task.py → PipelineWorker</a><a data-id="runner" href="05-runner-and-worker-runner.html" class=""><span class="num">3c</span>runner.py → WorkerRunner</a><a data-id="workers" href="06-workers.html" class=""><span class="num">3d</span>src/pipecat/workers/</a><a data-id="examples" href="07-examples-getting-started.html" class=""><span class="num">4</span>examples/getting-started</a><a data-id="frames" href="08-frames-and-processors.html" class="cur"><span class="num">5</span>Frames + FrameProcessor</a><a data-id="transports" href="09-transports.html" class=""><span class="num">5b</span>Transports</a><a data-id="services" href="10-services-stt-llm-tts.html" class=""><span class="num">6a</span>Services: STT / LLM / TTS</a><a data-id="sarvam" href="11-sarvam-provider.html" class=""><span class="num">6b</span>Sarvam provider</a><div class="grp">Contribute</div><a data-id="contributing" href="12-contributing.html" class=""><span class="num">🤝</span>Contributing in depth</a><div class="grp">Extras</div><a data-id="videos" href="videos.html" class=""><span class="num">🎬</span>Animations &amp; videos</a></nav><main>
+<div class="crumb">Step 5 · for Praveen</div>
+<h1>📦 Frames + FrameProcessor</h1>
+<div class="meta"><span class="pill">⏱ 40 min</span><span class="pill">📄 src/pipecat/frames/frames.py</span><span class="pill">📄 src/pipecat/processors/frame_processor.py</span><span class="pill sha">commit 33b076d</span></div>
+<div class="toc" id="toc"></div>
+
+<div class="tldr"><b class="t">TL;DR, 30 SECONDS</b><ul><li><code>frames.py</code> is huge ({nlines(F)} lines, 150+ classes). We explain the <b>key classes in blocks</b>, not every line.</li><li>3 families: <b>SystemFrame</b> (urgent, not dropped by interruptions), <b>DataFrame</b> and <b>ControlFrame</b> (in order, can be dropped by interruptions).</li><li><code>frame_processor.py</code> ({nlines(P)} lines): <b>FrameProcessor</b> = 2 queues + 2 tasks. You override <code>process_frame()</code> and call <code>push_frame()</code>.</li><li>Directions: DOWNSTREAM (→ input to output) and UPSTREAM (← errors, acks, requests).</li></ul></div>
+<div class="anim" id="anim-frame-flow"><div class="ah"><b>🎞️ Inside a FrameProcessor: queues, priority, downstream vs upstream, interruptions</b><span class="badge">in-page animation</span><a class="vid" href="videos/frame-flow.mp4" target="_blank">🎬 MP4 version</a></div><div class="stage"></div><div class="cap"></div><div class="ctl"><button class="play">▶ Play</button><button class="prev">◀ Prev</button><button class="next">Next ▶</button><button class="restart">↺ Restart</button><div class="bar"><i></i></div><label style="font-size:13px">speed <select class="speed"><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select></label></div><script type="application/json">{"id": "frame-flow", "title": "Inside a FrameProcessor: queues, priority, downstream vs upstream, interruptions", "w": 1000, "h": 380, "stepMs": 3000, "boxes": [{"x": 225, "y": 24, "w": 520, "h": 268, "t": "Processor B (your FrameProcessor subclass)", "color": "#74c0fc"}], "nodes": [{"id": "a", "label": "Processor A", "sub": "previous (_prev)", "x": 110, "y": 165, "w": 150, "color": "#1c7ed6"}, {"id": "iq", "label": "__input_queue", "sub": "priority: Start 1 \u00b7 System 10 \u00b7 other 20", "x": 360, "y": 165, "w": 250, "h": 60, "color": "#5f3dc4"}, {"id": "sys", "label": "system frames", "sub": "handled right away", "x": 485, "y": 84, "w": 170, "color": "#c92a2a"}, {"id": "pq", "label": "__process_queue", "sub": "data/control, in order", "x": 610, "y": 165, "w": 190, "h": 60, "color": "#5f3dc4"}, {"id": "pf", "label": "process_frame()", "sub": "YOUR code", "x": 610, "y": 250, "w": 170, "color": "#e8590c"}, {"id": "c", "label": "Processor C", "sub": "next (_next)", "x": 880, "y": 165, "w": 150, "color": "#1c7ed6"}], "edges": [["a", "iq"], ["iq", "pq"], ["iq", "sys"], ["pq", "pf"], ["pf", "c"]], "labels": [{"x": 20, "y": 330, "t": "push_frame(frame, DOWNSTREAM) \u2192 self._next.queue_frame(...)   \u00b7   push_frame(frame, UPSTREAM) \u2192 self._prev.queue_frame(...)"}, {"x": 20, "y": 355, "t": "Direct mode (Pipeline, Source, Sink): no queues at all; queue_frame calls process_frame immediately."}], "steps": [{"caption": "A calls <code>push_frame(TextFrame, DOWNSTREAM)</code> \u2192 <code>__internal_push_frame</code> \u2192 observers notified \u2192 <code>B.queue_frame(frame)</code>.", "active": ["a"], "moves": [{"from": "a", "to": "iq", "label": "TextFrame", "color": "#a5d8ff"}]}, {"caption": "<code>queue_frame</code> puts <code>(frame, direction, callback)</code> into the <b>input queue</b>, a <code>FrameProcessorQueue</code> (priority queue). StartFrame=1, SystemFrame=10, others=20; ties stay in arrival order.", "active": ["iq"]}, {"caption": "The <b>input task</b> takes it. Not a SystemFrame \u2192 moved to the <b>process queue</b>.", "moves": [{"from": "iq", "to": "pq", "label": "TextFrame", "color": "#a5d8ff"}]}, {"caption": "The <b>process task</b> takes it \u2192 <code>__process_frame</code> \u2192 <b>your</b> <code>process_frame(frame, direction)</code>.", "active": ["pf"], "moves": [{"from": "pq", "to": "pf", "label": "TextFrame", "color": "#a5d8ff"}]}, {"caption": "Your code calls <code>await self.push_frame(frame)</code> \u2192 next processor's <code>queue_frame</code>. (Golden rule: push what you don't handle!)", "moves": [{"from": "pf", "to": "c", "label": "TextFrame", "color": "#a5d8ff"}]}, {"caption": "A <b>SystemFrame</b> (e.g. <code>UserStartedSpeakingFrame</code>) jumps ahead in the input queue and is processed <b>directly by the input task</b>, not waiting behind data frames.", "active": ["sys"], "moves": [{"from": "a", "to": "iq", "label": "UserStartedSpeaking", "color": "#ff8787", "dur": 0.5}, {"from": "iq", "to": "sys", "label": "UserStartedSpeaking", "color": "#ff8787", "d": 0.5, "dur": 0.5}]}, {"caption": "Upstream: B calls <code>push_error(...)</code> \u2192 an <code>ErrorFrame</code> is pushed UPSTREAM \u2192 <code>A.queue_frame(...)</code>.", "active": ["pf"], "moves": [{"from": "iq", "to": "a", "label": "ErrorFrame", "color": "#ff6b6b", "up": true}]}, {"caption": "Interruption: <code>broadcast_interruption()</code> sends <code>InterruptionFrame</code> both ways. On receiving one, <code>_start_interruption()</code> cancels & recreates the process task and drops <b>interruptible</b> queued frames. <code>EndFrame</code>/<code>StopFrame</code> (interruptible=False) survive.", "active": ["pq", "pf"], "set": {"pq": "flushed, uninterruptible kept"}, "moves": [{"from": "iq", "to": "c", "label": "InterruptionFrame", "color": "#ff8787"}, {"from": "iq", "to": "a", "label": "InterruptionFrame", "color": "#ff8787", "up": true}]}]}</script></div>
+<h2>Part A: frames.py, the base classes</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/frames/frames.py</span> · <b>Frame</b><span class="r">lines 75–120</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/frames/frames.py#L75-L120" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="75" class="">75</span><span data-l="76" class="">76</span><span data-l="77" class="skip">77-97</span><span data-l="98" class="">98</span><span data-l="99" class="">99</span><span data-l="100" class="">100</span><span data-l="101" class="">101</span><span data-l="102" class="">102</span><span data-l="103" class="">103</span><span data-l="104" class="">104</span><span data-l="105" class="">105</span><span data-l="106" class="">106</span><span data-l="107" class="">107</span><span data-l="108" class="">108</span><span data-l="109" class="">109</span><span data-l="110" class="">110</span><span data-l="111" class="">111</span><span data-l="112" class="">112</span><span data-l="113" class="">113</span><span data-l="114" class="">114</span><span data-l="115" class="">115</span><span data-l="116" class="">116</span><span data-l="117" class="">117</span><span data-l="118" class="">118</span><span data-l="119" class="">119</span><span data-l="120" class="">120</span></div><pre class="code"><code class="language-python">@dataclass
+class Frame:
+    # 📄 docstring hidden (lines 77-97), see repo
+
+    id: int = field(init=False)
+    name: str = field(init=False)
+    pts: int | None = field(init=False)
+    broadcast_sibling_id: int | None = field(init=False)
+    metadata: dict[str, Any] = field(init=False)
+    transport_source: str | None = field(init=False)
+    transport_destination: str | None = field(init=False)
+    interruptible: bool = field(default=True, init=False)
+
+    def __post_init__(self):
+        self.id: int = obj_id()
+        self.name: str = f&quot;{self.__class__.__name__}#{obj_count(self)}&quot;
+        self.pts: int | None = None
+        self.broadcast_sibling_id: int | None = None
+        self.metadata: dict[str, Any] = {}
+        self.transport_source: str | None = None
+        self.transport_destination: str | None = None
+        if isinstance(self, UninterruptibleFrame):
+            self.interruptible = False
+
+    def __str__(self):
+        return self.name</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L75</span>Frames are dataclasses (fast, no validation; repo rule).</li><li data-idx="4" data-n="1"><span class="ln">L99</span>Unique id (auto).</li><li data-idx="5" data-n="1"><span class="ln">L100</span>Readable name like <code>TextFrame#3</code>.</li><li data-idx="6" data-n="1"><span class="ln">L101</span>Presentation timestamp (ns), used to time output.</li><li data-idx="7" data-n="1"><span class="ln">L102</span>Links the two copies of a broadcast frame (one per direction).</li><li data-idx="8" data-n="1"><span class="ln">L103</span>Free-form dict.</li><li data-idx="9" data-n="2"><span class="ln">L104–105</span>Which transport input/output it came from or goes to.</li><li data-idx="11" data-n="1"><span class="ln">L106</span>⭐ Can an interruption drop this frame? True by default.</li><li data-idx="13" data-n="9"><span class="ln">L108–116</span>Fill the auto fields after dataclass init.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/frames/frames.py</span><span class="r">lines 123–157</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/frames/frames.py#L123-L157" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="123" class="">123</span><span data-l="124" class="">124</span><span data-l="125" class="">125</span><span data-l="126" class="">126</span><span data-l="127" class="">127</span><span data-l="128" class="">128</span><span data-l="129" class="">129</span><span data-l="130" class="">130</span><span data-l="131" class="">131</span><span data-l="132" class="">132</span><span data-l="133" class="">133</span><span data-l="134" class="">134</span><span data-l="135" class="">135</span><span data-l="136" class="">136</span><span data-l="137" class="">137</span><span data-l="138" class="">138</span><span data-l="139" class="">139</span><span data-l="140" class="">140</span><span data-l="141" class="">141</span><span data-l="142" class="">142</span><span data-l="143" class="">143</span><span data-l="144" class="">144</span><span data-l="145" class="">145</span><span data-l="146" class="">146</span><span data-l="147" class="">147</span><span data-l="148" class="">148</span><span data-l="149" class="">149</span><span data-l="150" class="">150</span><span data-l="151" class="">151</span><span data-l="152" class="">152</span><span data-l="153" class="">153</span><span data-l="154" class="">154</span><span data-l="155" class="">155</span><span data-l="156" class="">156</span><span data-l="157" class="">157</span></div><pre class="code"><code class="language-python">@dataclass
+class SystemFrame(Frame):
+    &quot;&quot;&quot;System frame class for immediate processing.
+
+    A frame that takes higher priority than other frames. System frames are
+    handled in order and are not affected by user interruptions.
+    &quot;&quot;&quot;
+
+    pass
+
+
+@dataclass
+class DataFrame(Frame):
+    &quot;&quot;&quot;Data frame class for processing data in order.
+
+    A frame that is processed in order and usually contains data such as LLM
+    context, text, audio or images. Data frames are cancelled by user
+    interruptions.
+    &quot;&quot;&quot;
+
+    pass
+
+
+@dataclass
+class ControlFrame(Frame):
+    &quot;&quot;&quot;Control frame class for processing control information in order.
+
+    A frame that, similar to data frames, is processed in order and usually
+    contains control information such as update settings or to end the pipeline
+    after everything is flushed. Control frames are cancelled by user
+    interruptions.
+
+    &quot;&quot;&quot;
+
+    pass</code></pre></div><div class="notes"><ol><li data-idx="1" data-n="1"><span class="ln">L124</span>⭐ <b>Urgent</b>: higher priority, processed in order, not affected by interruptions.</li><li data-idx="12" data-n="1"><span class="ln">L135</span>⭐ <b>Data</b>: text, audio, images, context. Processed in order; cancelled by interruptions.</li><li data-idx="24" data-n="1"><span class="ln">L147</span>⭐ <b>Control</b>: e.g. end the pipeline after flushing, update settings. In order; cancelled by interruptions (unless marked uninterruptible).</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="call hing"><span class="h">🗣️ Yaad rakho:</span>System = VIP lane 🚑. Data/Control = normal queue 🚶. Interruption aaye to normal queue saaf, but VIP aur uninterruptible frames bach jaate hain.</div>
+<h2>Part A: the frames you'll meet in every bot</h2>
+<table><tr><th>Frame</th><th>Family</th><th>Who sends it / meaning</th></tr>
+<tr><td><code>StartFrame</code></td><td>System</td><td>Worker, first frame ever. Carries sample rates and metrics flags (deprecated fields; config now lives in FrameProcessorSetup).</td></tr>
+<tr><td><code>InputAudioRawFrame</code></td><td>System + AudioRawFrame</td><td>Input transport: mic audio.</td></tr>
+<tr><td><code>TranscriptionFrame</code></td><td>Data (TextFrame)</td><td>STT: final text + user_id, timestamp, language.</td></tr>
+<tr><td><code>LLMContextFrame</code></td><td>Frame</td><td>User aggregator → LLM: "run inference on this context".</td></tr>
+<tr><td><code>LLMRunFrame</code></td><td>Data</td><td>You → aggregator: "run the LLM now with the current context".</td></tr>
+<tr><td><code>LLMFullResponseStartFrame</code>/<code>EndFrame</code></td><td>Control</td><td>LLM: brackets one response.</td></tr>
+<tr><td><code>LLMTextFrame</code></td><td>Data (TextFrame)</td><td>LLM: streamed tokens.</td></tr>
+<tr><td><code>TTSSpeakFrame</code></td><td>Data</td><td>You → TTS: "say exactly this".</td></tr>
+<tr><td><code>TTSStartedFrame</code>/<code>TTSStoppedFrame</code>, <code>TTSAudioRawFrame</code></td><td>Control / Data</td><td>TTS: audio for one utterance.</td></tr>
+<tr><td><code>UserStartedSpeakingFrame</code>, <code>BotStartedSpeakingFrame</code>…</td><td>System</td><td>Turn-taking signals.</td></tr>
+<tr><td><code>InterruptionFrame</code></td><td>System</td><td>Broadcast both ways when the user interrupts.</td></tr>
+<tr><td><code>ErrorFrame</code></td><td>System</td><td>Upstream error report (<code>push_error</code>).</td></tr>
+<tr><td><code>EndFrame</code>, <code>StopFrame</code></td><td>Control, uninterruptible</td><td>Graceful end / stop (keep connections).</td></tr>
+<tr><td><code>CancelFrame</code></td><td>System</td><td>Stop now.</td></tr>
+<tr><td><code>EndWorkerFrame</code> etc.</td><td>Worker frames</td><td>Pushed upstream by a processor to ask the worker to end/stop/cancel.</td></tr></table>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/frames/frames.py</span><span class="r">lines 186–261</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/frames/frames.py#L186-L261" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="186" class="">186</span><span data-l="187" class="">187</span><span data-l="188" class="skip">188-195</span><span data-l="196" class="">196</span><span data-l="197" class="">197</span><span data-l="198" class="">198</span><span data-l="199" class="">199</span><span data-l="200" class="">200</span><span data-l="201" class="">201</span><span data-l="202" class="">202</span><span data-l="203" class="">203</span><span data-l="204" class="">204</span><span data-l="205" class="">205</span><span data-l="206" class="">206</span><span data-l="207" class="">207</span><span data-l="208" class="skip">208-214</span><span data-l="215" class="">215</span><span data-l="216" class="">216</span><span data-l="217" class="">217</span><span data-l="218" class="">218</span><span data-l="219" class="">219</span><span data-l="220" class="">220</span><span data-l="221" class="">221</span><span data-l="222" class="">222</span><span data-l="223" class="">223</span><span data-l="224" class="">224</span><span data-l="225" class="">225</span><span data-l="226" class="skip">226-233</span><span data-l="234" class="">234</span><span data-l="235" class="">235</span><span data-l="236" class="">236</span><span data-l="237" class="">237</span><span data-l="238" class="">238</span><span data-l="239" class="">239</span><span data-l="240" class="">240</span><span data-l="241" class="">241</span><span data-l="242" class="">242</span><span data-l="243" class="">243</span><span data-l="244" class="">244</span><span data-l="245" class="">245</span><span data-l="246" class="">246</span><span data-l="247" class="">247</span><span data-l="248" class="skip">248-253</span><span data-l="254" class="">254</span><span data-l="255" class="">255</span><span data-l="256" class="">256</span><span data-l="257" class="">257</span><span data-l="258" class="">258</span><span data-l="259" class="">259</span><span data-l="260" class="">260</span><span data-l="261" class="">261</span></div><pre class="code"><code class="language-python">@dataclass
+class AudioRawFrame:
+    # 📄 docstring hidden (lines 188-195), see repo
+
+    audio: bytes
+    sample_rate: int
+    num_channels: int
+    num_frames: int = field(default=0, init=False)
+
+    def __post_init__(self):
+        self.num_frames = int(len(self.audio) / (self.num_channels * 2))
+
+
+@dataclass
+class ImageRawFrame:
+    # 📄 docstring hidden (lines 208-214), see repo
+
+    image: bytes
+    size: tuple[int, int]
+    format: str | None
+
+
+FileSourceType = Literal[&quot;bytes&quot;, &quot;url&quot;]
+
+
+@dataclass
+class FileRawFrame:
+    # 📄 docstring hidden (lines 226-233), see repo
+
+    file: str
+    type: FileSourceType
+    filename: str | None
+    format: str
+
+
+#
+# Data frames.
+#
+
+
+@dataclass
+class OutputAudioRawFrame(DataFrame, AudioRawFrame):
+    # 📄 docstring hidden (lines 248-253), see repo
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.num_frames = int(len(self.audio) / (self.num_channels * 2))
+
+    def __str__(self):
+        pts = format_pts(self.pts)
+        return f&quot;{self.name}(pts: {pts}, destination: {self.transport_destination}, size: {len(self.audio)}, frames: {self.num_frames}, sample_rate: {self.sample_rate}, channels: {self.num_channels})&quot;</code></pre></div><div class="notes"><ol><li data-idx="1" data-n="1"><span class="ln">L187</span>A <b>mixin</b> (not a Frame itself): audio bytes + sample rate + channels.</li><li data-idx="7" data-n="1"><span class="ln">L200</span>Computed: bytes / (channels × 2), because 16-bit PCM = 2 bytes per sample.</li><li data-idx="41" data-n="1"><span class="ln">L247</span>Output audio is a <b>DataFrame</b> (so interruptions can drop it). Input audio is a SystemFrame (see below).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/frames/frames.py</span> · <b>InputAudioRawFrame</b><span class="r">lines 2021–2036</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/frames/frames.py#L2021-L2036" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="2021" class="">2021</span><span data-l="2022" class="">2022</span><span data-l="2023" class="skip">2023-2028</span><span data-l="2029" class="">2029</span><span data-l="2030" class="">2030</span><span data-l="2031" class="">2031</span><span data-l="2032" class="">2032</span><span data-l="2033" class="">2033</span><span data-l="2034" class="">2034</span><span data-l="2035" class="">2035</span><span data-l="2036" class="">2036</span></div><pre class="code"><code class="language-python">@dataclass
+class InputAudioRawFrame(SystemFrame, AudioRawFrame):
+    # 📄 docstring hidden (lines 2023-2028), see repo
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.num_frames = int(len(self.audio) / (self.num_channels * 2))
+
+    def __str__(self):
+        pts = format_pts(self.pts)
+        return f&quot;{self.name}(pts: {pts}, source: {self.transport_source}, size: {len(self.audio)}, frames: {self.num_frames}, sample_rate: {self.sample_rate}, channels: {self.num_channels})&quot;</code></pre></div><div class="notes"><ol><li data-idx="1" data-n="1"><span class="ln">L2022</span>Input audio is <b>system</b>: it must never queue behind slow data frames.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/frames/frames.py</span> · <b>TextFrame</b><span class="r">lines 348–385</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/frames/frames.py#L348-L385" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="348" class="">348</span><span data-l="349" class="">349</span><span data-l="350" class="skip">350-363</span><span data-l="364" class="">364</span><span data-l="365" class="">365</span><span data-l="366" class="">366</span><span data-l="367" class="">367</span><span data-l="368" class="">368</span><span data-l="369" class="">369</span><span data-l="370" class="">370</span><span data-l="371" class="">371</span><span data-l="372" class="">372</span><span data-l="373" class="">373</span><span data-l="374" class="">374</span><span data-l="375" class="">375</span><span data-l="376" class="">376</span><span data-l="377" class="">377</span><span data-l="378" class="">378</span><span data-l="379" class="">379</span><span data-l="380" class="">380</span><span data-l="381" class="">381</span><span data-l="382" class="">382</span><span data-l="383" class="">383</span><span data-l="384" class="">384</span><span data-l="385" class="">385</span></div><pre class="code"><code class="language-python">@dataclass
+class TextFrame(DataFrame):
+    # 📄 docstring hidden (lines 350-363), see repo
+
+    text: str
+    skip_tts: bool | None = field(init=False)
+    # Whether any necessary inter-frame (leading/trailing) spaces are already
+    # included in the text.
+    # NOTE: Ideally this would be available at init time with a default value,
+    # but that would impact how subclasses can be initialized (it would require
+    # mandatory fields of theirs to have defaults to preserve
+    # non-default-before-default argument order)
+    includes_inter_frame_spaces: bool = field(init=False)
+    # Whether this text frame should be appended to the LLM context.
+    append_to_context: bool = field(init=False)
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.skip_tts = None
+        self.includes_inter_frame_spaces = False
+        self.append_to_context = True
+
+    def __str__(self):
+        pts = format_pts(self.pts)
+        return f&quot;{self.name}(pts: {pts}, text: [{self.text}])&quot;</code></pre></div><div class="notes"><ol><li data-idx="1" data-n="1"><span class="ln">L349</span>Base of all text frames (LLMTextFrame, TranscriptionFrame, TTSTextFrame…).</li><li data-idx="4" data-n="1"><span class="ln">L365</span>The text.</li><li data-idx="5" data-n="1"><span class="ln">L366</span>Set to skip speaking this text.</li><li data-idx="12" data-n="1"><span class="ln">L373</span>Whether spacing between streamed chunks is already included.</li><li data-idx="14" data-n="1"><span class="ln">L375</span>Whether it should go into the LLM context.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/frames/frames.py</span> · <b>TranscriptionFrame</b><span class="r">lines 627–662</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/frames/frames.py#L627-L662" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="627" class="">627</span><span data-l="628" class="">628</span><span data-l="629" class="skip">629-651</span><span data-l="652" class="">652</span><span data-l="653" class="">653</span><span data-l="654" class="">654</span><span data-l="655" class="">655</span><span data-l="656" class="">656</span><span data-l="657" class="">657</span><span data-l="658" class="">658</span><span data-l="659" class="">659</span><span data-l="660" class="">660</span><span data-l="661" class="">661</span><span data-l="662" class="">662</span></div><pre class="code"><code class="language-python">@dataclass
+class TranscriptionFrame(TextFrame):
+    # 📄 docstring hidden (lines 629-651), see repo
+
+    user_id: str
+    timestamp: str
+    language: Language | None = None
+    result: Any | None = None
+    finalized: bool = False
+    speaker: TranscriptionSpeaker | None = None
+    perception: list[PerceptionSignal] | None = field(default=None, kw_only=True)
+
+    def __str__(self):
+        return f&quot;{self.name}(user: {self.user_id}, speaker: {self.speaker}, text: [{self.text}], language: {self.language}, timestamp: {self.timestamp})&quot;</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="7"><span class="ln">L653–659</span>STT result fields: who, when, language, raw result, finalized flag, speaker (diarization).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/frames/frames.py</span><span class="r">lines 873–889</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/frames/frames.py#L873-L889" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="873" class="">873</span><span data-l="874" class="">874</span><span data-l="875" class="skip">875-886</span><span data-l="887" class="">887</span><span data-l="888" class="">888</span><span data-l="889" class="">889</span></div><pre class="code"><code class="language-python">@dataclass
+class LLMContextFrame(Frame):
+    # 📄 docstring hidden (lines 875-886), see repo
+
+    context: LLMContext
+    speculation: bool = False</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="1"><span class="ln">L888</span>Carries the whole context object (by reference).</li><li data-idx="5" data-n="1"><span class="ln">L889</span>Used for speculative inference.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/frames/frames.py</span> · <b>TTSSpeakFrame</b><span class="r">lines 1130–1168</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/frames/frames.py#L1130-L1168" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1130" class="">1130</span><span data-l="1131" class="">1131</span><span data-l="1132" class="skip">1132-1149</span><span data-l="1150" class="">1150</span><span data-l="1151" class="">1151</span><span data-l="1152" class="">1152</span><span data-l="1153" class="">1153</span><span data-l="1154" class="">1154</span><span data-l="1155" class="">1155</span><span data-l="1156" class="">1156</span><span data-l="1157" class="">1157</span><span data-l="1158" class="">1158</span><span data-l="1159" class="">1159</span><span data-l="1160" class="">1160</span><span data-l="1161" class="">1161</span><span data-l="1162" class="">1162</span><span data-l="1163" class="">1163</span><span data-l="1164" class="">1164</span><span data-l="1165" class="">1165</span><span data-l="1166" class="">1166</span><span data-l="1167" class="">1167</span><span data-l="1168" class="">1168</span></div><pre class="code"><code class="language-python">@dataclass
+class TTSSpeakFrame(DataFrame):
+    # 📄 docstring hidden (lines 1132-1149), see repo
+
+    text: str
+    append_to_context: bool = True
+    text_type: TextType | str = TextType.SENTENCE
+
+    def __post_init__(self):
+        super().__post_init__()
+        # Backward compatibility: callers used to be able to pass None.
+        # Coerce it to the new default of True and warn, so existing code keeps
+        # working while surfacing the change.
+        if self.append_to_context is None:
+            warn_deprecated(
+                &quot;`TTSSpeakFrame(append_to_context=None)` is deprecated since 1.4.0 and will &quot;
+                &quot;be removed in 2.0.0. Use `append_to_context=True`, the default, instead. &quot;
+                &quot;`None` is treated as `True`.&quot;,
+                # The caller of the generated __init__ that calls __post_init__.
+                stacklevel=3,
+            )
+            self.append_to_context = True</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="1"><span class="ln">L1151</span>What to say.</li><li data-idx="5" data-n="1"><span class="ln">L1152</span>Also add it to the conversation context.</li><li data-idx="13" data-n="9"><span class="ln">L1160–1168</span>Backward compat: old <code>None</code> → warn (deprecated 1.4.0) and treat as True.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/frames/frames.py</span> · <b>StartFrame</b><span class="r">lines 1284–1356</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/frames/frames.py#L1284-L1356" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1284" class="">1284</span><span data-l="1285" class="">1285</span><span data-l="1286" class="skip">1286-1333</span><span data-l="1334" class="">1334</span><span data-l="1335" class="">1335</span><span data-l="1336" class="">1336</span><span data-l="1337" class="">1337</span><span data-l="1338" class="">1338</span><span data-l="1339" class="">1339</span><span data-l="1340" class="">1340</span><span data-l="1341" class="">1341</span><span data-l="1342" class="">1342</span><span data-l="1343" class="">1343</span><span data-l="1344" class="">1344</span><span data-l="1345" class="">1345</span><span data-l="1346" class="">1346</span><span data-l="1347" class="">1347</span><span data-l="1348" class="">1348</span><span data-l="1349" class="">1349</span><span data-l="1350" class="">1350</span><span data-l="1351" class="">1351</span><span data-l="1352" class="">1352</span><span data-l="1353" class="">1353</span><span data-l="1354" class="">1354</span><span data-l="1355" class="">1355</span><span data-l="1356" class="">1356</span></div><pre class="code"><code class="language-python">@dataclass
+class StartFrame(SystemFrame):
+    # 📄 docstring hidden (lines 1286-1333), see repo
+
+    audio_in_sample_rate: int = 16000
+    audio_out_sample_rate: int = 24000
+    enable_metrics: bool = False
+    enable_tracing: bool = False
+    enable_usage_metrics: bool = False
+    report_only_initial_ttfb: bool = False
+    tracing_context: TracingContext | None = None
+
+    def __getattribute__(self, name: str) -&gt; Any:
+        # Reads warn, writes don&#x27;t: assignment goes through ``__setattr__``. The None
+        # guard is for ``tracing_context``, the only field whose default is None and
+        # so can&#x27;t be told apart from unset.
+        if name in _START_FRAME_DEPRECATED_FIELDS:
+            value = object.__getattribute__(self, name)
+            if value is not None:
+                warn_deprecated(
+                    f&quot;`StartFrame.{name}` is deprecated since 1.8.0 and will be removed in &quot;
+                    f&quot;2.0.0. Use `FrameProcessorSetup.{name}` instead.&quot;,
+                    stacklevel=2,
+                )
+            return value
+        return object.__getattribute__(self, name)</code></pre></div><div class="notes"><ol><li data-idx="1" data-n="1"><span class="ln">L1285</span>The first frame.</li><li data-idx="4" data-n="7"><span class="ln">L1335–1341</span>Pipeline config fields (deprecated since 1.8.0: read them from <code>FrameProcessorSetup</code> instead).</li><li data-idx="12" data-n="1"><span class="ln">L1343</span>Reading a deprecated field warns.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/frames/frames.py</span><span class="r">lines 2556–2595</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/frames/frames.py#L2556-L2595" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="2556" class="">2556</span><span data-l="2557" class="">2557</span><span data-l="2558" class="skip">2558-2572</span><span data-l="2573" class="">2573</span><span data-l="2574" class="">2574</span><span data-l="2575" class="">2575</span><span data-l="2576" class="">2576</span><span data-l="2577" class="">2577</span><span data-l="2578" class="">2578</span><span data-l="2579" class="">2579</span><span data-l="2580" class="">2580</span><span data-l="2581" class="">2581</span><span data-l="2582" class="">2582</span><span data-l="2583" class="">2583</span><span data-l="2584" class="skip">2584-2593</span><span data-l="2594" class="">2594</span><span data-l="2595" class="">2595</span></div><pre class="code"><code class="language-python">@dataclass
+class EndFrame(ControlFrame):
+    # 📄 docstring hidden (lines 2558-2572), see repo
+
+    interruptible: bool = field(default=False, init=False)
+
+    reason: Any | None = None
+
+    def __str__(self):
+        return f&quot;{self.name}(reason: {self.reason})&quot;
+
+
+@dataclass
+class StopFrame(ControlFrame):
+    # 📄 docstring hidden (lines 2584-2593), see repo
+
+    interruptible: bool = field(default=False, init=False)</code></pre></div><div class="notes"><ol><li data-idx="1" data-n="1"><span class="ln">L2557</span>Graceful end, processed in order after everything queued.</li><li data-idx="4" data-n="1"><span class="ln">L2574</span>⭐ Uninterruptible: an interruption never drops it.</li><li data-idx="13" data-n="1"><span class="ln">L2583</span>Stop, but processors keep connections open (no cleanup).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/frames/frames.py</span> · <b>ErrorFrame</b><span class="r">lines 1376–1441</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/frames/frames.py#L1376-L1441" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1376" class="">1376</span><span data-l="1377" class="">1377</span><span data-l="1378" class="skip">1378-1407</span><span data-l="1408" class="">1408</span><span data-l="1409" class="">1409</span><span data-l="1410" class="">1410</span><span data-l="1411" class="">1411</span><span data-l="1412" class="">1412</span><span data-l="1413" class="">1413</span><span data-l="1414" class="">1414</span><span data-l="1415" class="">1415</span><span data-l="1416" class="">1416</span><span data-l="1417" class="">1417</span><span data-l="1418" class="">1418</span><span data-l="1419" class="">1419</span><span data-l="1420" class="">1420</span><span data-l="1421" class="">1421</span><span data-l="1422" class="">1422</span><span data-l="1423" class="">1423</span><span data-l="1424" class="">1424</span><span data-l="1425" class="">1425</span><span data-l="1426" class="">1426</span><span data-l="1427" class="">1427</span><span data-l="1428" class="">1428</span><span data-l="1429" class="">1429</span><span data-l="1430" class="">1430</span><span data-l="1431" class="">1431</span><span data-l="1432" class="">1432</span><span data-l="1433" class="">1433</span><span data-l="1434" class="">1434</span><span data-l="1435" class="">1435</span><span data-l="1436" class="">1436</span><span data-l="1437" class="">1437</span><span data-l="1438" class="">1438</span><span data-l="1439" class="">1439</span><span data-l="1440" class="">1440</span><span data-l="1441" class="">1441</span></div><pre class="code"><code class="language-python">@dataclass
+class ErrorFrame(SystemFrame):
+    # 📄 docstring hidden (lines 1378-1407), see repo
+
+    error: str
+    fatal: bool = False
+    processor: FrameProcessor | None = None
+    exception: Exception | None = None
+    category: ErrorCategory | None = None
+
+    def __post_init__(self):
+        super().__post_init__()
+        if isinstance(self.error, str):
+            self.error = redact_secrets(self.error)
+        # Only a set flag carries behavior worth warning about, and
+        # `FatalErrorFrame` already warns about itself.
+        if self.fatal and not isinstance(self, FatalErrorFrame):
+            warn_deprecated(
+                &quot;`ErrorFrame.fatal` is deprecated since 1.8.0 and will be removed in &quot;
+                &quot;2.0.0. Use `push_error(..., force_treat_as_permanent=True)` or an &quot;
+                &quot;`EndWorkerFrame` instead. If the error leaves its originating processor &quot;
+                &quot;unable to do its job, `force_treat_as_permanent=True` marks the processor &quot;
+                &quot;unusable, and the PipelineWorker acts on it &quot;
+                &quot;according to its `processor_unusable_policy` &quot;
+                &quot;(`ProcessorUnusablePolicy.CANCEL` does what `fatal=True` did). &quot;
+                &quot;Otherwise, push this ErrorFrame without `fatal` and follow it with an &quot;
+                &quot;`EndWorkerFrame` to end the pipeline.&quot;,
+                stacklevel=3,
+            )
+
+    def __str__(self):
+        category = (
+            f&quot;, category: {self.category.value}&quot;
+            if self.category and self.category is not ErrorCategory.UNKNOWN
+            else &quot;&quot;
+        )
+        return f&quot;{self.name}(error: {self.error}, fatal: {self.fatal}{category})&quot;</code></pre></div><div class="notes"><ol><li data-idx="1" data-n="1"><span class="ln">L1377</span>Errors travel upstream as system frames.</li><li data-idx="4" data-n="1"><span class="ln">L1409</span>Message (secrets are redacted in <code>__post_init__</code>).</li><li data-idx="5" data-n="1"><span class="ln">L1410</span>Deprecated since 1.8.0, use <code>push_error(..., force_treat_as_permanent=True)</code> or an EndWorkerFrame.</li><li data-idx="6" data-n="1"><span class="ln">L1411</span>Who raised it (the worker checks <code>processor.is_usable</code>).</li><li data-idx="8" data-n="1"><span class="ln">L1413</span>ErrorCategory (permanent vs transient etc.).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>Part B: frame_processor.py</h2>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span> · <b>FrameDirection</b><span class="r">lines 59–68</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L59-L68" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="59" class="">59</span><span data-l="60" class="">60</span><span data-l="61" class="">61</span><span data-l="62" class="">62</span><span data-l="63" class="">63</span><span data-l="64" class="">64</span><span data-l="65" class="">65</span><span data-l="66" class="">66</span><span data-l="67" class="">67</span><span data-l="68" class="">68</span></div><pre class="code"><code class="language-python">class FrameDirection(Enum):
+    &quot;&quot;&quot;Direction of frame flow in the processing pipeline.
+
+    Parameters:
+        DOWNSTREAM: Frames flowing from input to output.
+        UPSTREAM: Frames flowing back from output to input.
+    &quot;&quot;&quot;
+
+    DOWNSTREAM = 1
+    UPSTREAM = 2</code></pre></div><div class="notes"><ol><li data-idx="8" data-n="1"><span class="ln">L67</span>→ toward output.</li><li data-idx="9" data-n="1"><span class="ln">L68</span>← toward input.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span> · <b>FrameProcessorQueue</b><span class="r">lines 140–191</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L140-L191" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="140" class="">140</span><span data-l="141" class="skip">141-147</span><span data-l="148" class="">148</span><span data-l="149" class="">149</span><span data-l="150" class="">150</span><span data-l="151" class="">151</span><span data-l="152" class="">152</span><span data-l="153" class="">153</span><span data-l="154" class="skip">154</span><span data-l="155" class="">155</span><span data-l="156" class="">156</span><span data-l="157" class="">157</span><span data-l="158" class="">158</span><span data-l="159" class="">159</span><span data-l="160" class="">160</span><span data-l="161" class="skip">161-169</span><span data-l="170" class="">170</span><span data-l="171" class="">171</span><span data-l="172" class="">172</span><span data-l="173" class="">173</span><span data-l="174" class="">174</span><span data-l="175" class="">175</span><span data-l="176" class="">176</span><span data-l="177" class="">177</span><span data-l="178" class="">178</span><span data-l="179" class="">179</span><span data-l="180" class="">180</span><span data-l="181" class="">181</span><span data-l="182" class="skip">182-189</span><span data-l="190" class="">190</span><span data-l="191" class="">191</span></div><pre class="code"><code class="language-python">class FrameProcessorQueue(asyncio.PriorityQueue):
+    # 📄 docstring hidden (lines 141-147), see repo
+
+    START_PRIORITY = 1
+    SYSTEM_PRIORITY = 10
+    DEFAULT_PRIORITY = 20
+
+    def __init__(self):
+        # 📄 docstring hidden (lines 154), see repo
+        super().__init__()
+        # Counts every frame enqueued, which keeps frames of the same tier in
+        # arrival order and stops the queue from ever having to compare frames.
+        self.__counter = 0
+
+    async def put(self, item: tuple[Frame, FrameDirection, FrameCallback | None]):
+        # 📄 docstring hidden (lines 161-169), see repo
+        frame, _, _ = item
+        if isinstance(frame, StartFrame):
+            priority = self.START_PRIORITY
+        elif isinstance(frame, SystemFrame):
+            priority = self.SYSTEM_PRIORITY
+        else:
+            priority = self.DEFAULT_PRIORITY
+
+        self.__counter += 1
+        await super().put((priority, self.__counter, item))
+
+    async def get(self) -&gt; Any:
+        # 📄 docstring hidden (lines 182-189), see repo
+        _, _, item = await super().get()
+        return item</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L140</span>The input queue is a priority queue.</li><li data-idx="3" data-n="3"><span class="ln">L149–151</span>Lower number = sooner. StartFrame first, then system frames, then the rest.</li><li data-idx="12" data-n="1"><span class="ln">L158</span>Tie-breaker: same priority keeps arrival order.</li><li data-idx="17" data-n="6"><span class="ln">L171–176</span>Pick the priority by frame type.</li><li data-idx="25" data-n="1"><span class="ln">L179</span>Store as (priority, counter, item).</li><li data-idx="29" data-n="1"><span class="ln">L190</span>Return just the item.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span><span class="r">lines 203–228</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L203-L228" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="203" class="">203</span><span data-l="204" class="">204</span><span data-l="205" class="">205</span><span data-l="206" class="">206</span><span data-l="207" class="">207</span><span data-l="208" class="">208</span><span data-l="209" class="">209</span><span data-l="210" class="">210</span><span data-l="211" class="">211</span><span data-l="212" class="">212</span><span data-l="213" class="">213</span><span data-l="214" class="">214</span><span data-l="215" class="">215</span><span data-l="216" class="">216</span><span data-l="217" class="">217</span><span data-l="218" class="">218</span><span data-l="219" class="">219</span><span data-l="220" class="">220</span><span data-l="221" class="">221</span><span data-l="222" class="">222</span><span data-l="223" class="">223</span><span data-l="224" class="">224</span><span data-l="225" class="">225</span><span data-l="226" class="">226</span><span data-l="227" class="">227</span><span data-l="228" class="">228</span></div><pre class="code"><code class="language-python">class FrameProcessor(BaseObject):
+    &quot;&quot;&quot;Base class for all frame processors in the pipeline.
+
+    Frame processors are the building blocks of Pipecat pipelines, they can be
+    linked to form complex processing pipelines. They receive frames, process
+    them, and pass them to the next or previous processor in the chain.  Each
+    frame processor guarantees frame ordering and processes frames in its own
+    task. System frames are also processed in a separate task which guarantees
+    frame priority.
+
+    Event handlers available:
+
+    - on_before_process_frame: Called before a frame is processed
+    - on_after_process_frame: Called after a frame is processed
+    - on_before_push_frame: Called before a frame is pushed
+    - on_after_push_frame: Called after a frame is pushed
+    - on_error: Called when an error is raised in the frame processing.
+    - on_usable_changed: Called with the new value of `is_usable` when the
+      processor stops or starts being able to do its job.
+
+    Example::
+
+        @processor.event_handler(&quot;on_usable_changed&quot;)
+        async def on_usable_changed(processor, is_usable):
+            ...
+    &quot;&quot;&quot;</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L203</span>Base of every processor, service, transport and pipeline.</li><li data-idx="5" data-n="3"><span class="ln">L208–210</span>Guarantees: frame order, its own task, system frames in a separate task (priority).</li><li data-idx="10" data-n="8"><span class="ln">L213–220</span>Hooks: before/after process, before/after push, error, usable changed.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span> · <b>FrameProcessor.link</b><span class="r">lines 697–705</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L697-L705" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="697" class="">697</span><span data-l="698" class="skip">698-702</span><span data-l="703" class="">703</span><span data-l="704" class="">704</span><span data-l="705" class="">705</span></div><pre class="code"><code class="language-python">    def link(self, processor: FrameProcessor):
+        # 📄 docstring hidden (lines 698-702), see repo
+        self._next = processor
+        processor._prev = self
+        logger.debug(f&quot;Linking {self} -&gt; {self._next}&quot;)</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="2"><span class="ln">L703–704</span>Doubly linked list: my next is you, your prev is me.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span> · <b>FrameProcessor.queue_frame</b><span class="r">lines 726–757</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L726-L757" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="726" class="">726</span><span data-l="727" class="">727</span><span data-l="728" class="">728</span><span data-l="729" class="">729</span><span data-l="730" class="">730</span><span data-l="731" class="">731</span><span data-l="732" class="skip">732-738</span><span data-l="739" class="">739</span><span data-l="740" class="">740</span><span data-l="741" class="">741</span><span data-l="742" class="">742</span><span data-l="743" class="">743</span><span data-l="744" class="">744</span><span data-l="745" class="">745</span><span data-l="746" class="">746</span><span data-l="747" class="">747</span><span data-l="748" class="">748</span><span data-l="749" class="">749</span><span data-l="750" class="">750</span><span data-l="751" class="">751</span><span data-l="752" class="">752</span><span data-l="753" class="">753</span><span data-l="754" class="">754</span><span data-l="755" class="">755</span><span data-l="756" class="">756</span><span data-l="757" class="">757</span></div><pre class="code"><code class="language-python">    async def queue_frame(
+        self,
+        frame: Frame,
+        direction: FrameDirection = FrameDirection.DOWNSTREAM,
+        callback: FrameCallback | None = None,
+    ):
+        # 📄 docstring hidden (lines 732-738), see repo
+        # If we are cancelling we don&#x27;t want to process any other frame.
+        if self._cancelling:
+            return
+
+        if self._enable_direct_mode:
+            if isinstance(frame, StartFrame):
+                await self.__setup_done.wait()
+            await self.__process_frame(frame, direction, callback)
+            return
+
+        await self.__input_queue.put((frame, direction, callback))
+
+        # Nothing drains the queue until the StartFrame arrives and this
+        # processor is set up, so a processor never acts on a frame before it
+        # has been started. Frames pushed before that simply wait, and the
+        # StartFrame is dequeued ahead of them.
+        if isinstance(frame, StartFrame):
+            self.__start_received = True
+            self.__maybe_create_input_task()</code></pre></div><div class="notes"><ol><li data-idx="8" data-n="2"><span class="ln">L740–741</span>Cancelling? Drop everything.</li><li data-idx="11" data-n="4"><span class="ln">L743–746</span>Direct mode (Pipeline/Source/Sink): process immediately, but a StartFrame waits for setup to finish.</li><li data-idx="17" data-n="1"><span class="ln">L749</span>Normal mode: into the priority input queue.</li><li data-idx="23" data-n="3"><span class="ln">L755–757</span>The input task is only created once the StartFrame arrives (and setup is done), so a processor never acts before it's started.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span> · <b>FrameProcessor.__input_frame_task_handler</b><span class="r">lines 1361–1387</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L1361-L1387" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1361" class="">1361</span><span data-l="1362" class="skip">1362-1367</span><span data-l="1368" class="">1368</span><span data-l="1369" class="">1369</span><span data-l="1370" class="">1370</span><span data-l="1371" class="">1371</span><span data-l="1372" class="">1372</span><span data-l="1373" class="">1373</span><span data-l="1374" class="">1374</span><span data-l="1375" class="">1375</span><span data-l="1376" class="">1376</span><span data-l="1377" class="">1377</span><span data-l="1378" class="">1378</span><span data-l="1379" class="">1379</span><span data-l="1380" class="">1380</span><span data-l="1381" class="">1381</span><span data-l="1382" class="">1382</span><span data-l="1383" class="">1383</span><span data-l="1384" class="">1384</span><span data-l="1385" class="">1385</span><span data-l="1386" class="">1386</span><span data-l="1387" class="">1387</span></div><pre class="code"><code class="language-python">    async def __input_frame_task_handler(self):
+        # 📄 docstring hidden (lines 1362-1367), see repo
+        while True:
+            (frame, direction, callback) = await self.__input_queue.get()
+
+            if self.__should_block_system_frames and self.__input_event:
+                logger.trace(f&quot;{self}: system frame processing paused&quot;)
+                await self.__input_event.wait()
+                self.__input_event.clear()
+                self.__should_block_system_frames = False
+                logger.trace(f&quot;{self}: system frame processing resumed&quot;)
+
+            if isinstance(frame, SystemFrame):
+                await self.__process_frame(frame, direction, callback)
+            elif self.__process_queue:
+                await self.__process_queue.put((frame, direction, callback))
+            else:
+                raise RuntimeError(
+                    f&quot;{self}: __process_queue is None when processing frame {frame.name}&quot;
+                )
+
+            self.__input_queue.task_done()</code></pre></div><div class="notes"><ol><li data-idx="3" data-n="1"><span class="ln">L1369</span>Take the highest-priority frame.</li><li data-idx="5" data-n="6"><span class="ln">L1371–1376</span>Supports pausing system frames (rare).</li><li data-idx="12" data-n="2"><span class="ln">L1378–1379</span>⭐ System frames are processed right here, immediately.</li><li data-idx="14" data-n="2"><span class="ln">L1380–1381</span>Everything else goes to the process queue (in order).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span> · <b>FrameProcessor.__process_frame_task_handler</b><span class="r">lines 1389–1407</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L1389-L1407" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1389" class="">1389</span><span data-l="1390" class="skip">1390</span><span data-l="1391" class="">1391</span><span data-l="1392" class="">1392</span><span data-l="1393" class="">1393</span><span data-l="1394" class="">1394</span><span data-l="1395" class="">1395</span><span data-l="1396" class="">1396</span><span data-l="1397" class="">1397</span><span data-l="1398" class="">1398</span><span data-l="1399" class="">1399</span><span data-l="1400" class="">1400</span><span data-l="1401" class="">1401</span><span data-l="1402" class="">1402</span><span data-l="1403" class="">1403</span><span data-l="1404" class="">1404</span><span data-l="1405" class="">1405</span><span data-l="1406" class="">1406</span><span data-l="1407" class="">1407</span></div><pre class="code"><code class="language-python">    async def __process_frame_task_handler(self):
+        # 📄 docstring hidden (lines 1390), see repo
+        while True:
+            self.__process_current_frame = None
+
+            (frame, direction, callback) = await self.__process_queue.get()
+
+            self.__process_current_frame = frame
+
+            if self.__should_block_frames and self.__process_event:
+                logger.trace(f&quot;{self}: frame processing paused&quot;)
+                await self.__process_event.wait()
+                self.__process_event.clear()
+                self.__should_block_frames = False
+                logger.trace(f&quot;{self}: frame processing resumed&quot;)
+
+            await self.__process_frame(frame, direction, callback)
+
+            self.__process_queue.task_done()</code></pre></div><div class="notes"><ol><li data-idx="3" data-n="1"><span class="ln">L1392</span>Track the frame in progress (interruptions need it).</li><li data-idx="5" data-n="1"><span class="ln">L1394</span>Next data/control frame.</li><li data-idx="9" data-n="6"><span class="ln">L1398–1403</span>Pausing support.</li><li data-idx="16" data-n="1"><span class="ln">L1405</span>Process it.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span> · <b>FrameProcessor.__process_frame</b><span class="r">lines 1339–1359</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L1339-L1359" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1339" class="">1339</span><span data-l="1340" class="">1340</span><span data-l="1341" class="">1341</span><span data-l="1342" class="">1342</span><span data-l="1343" class="">1343</span><span data-l="1344" class="">1344</span><span data-l="1345" class="">1345</span><span data-l="1346" class="">1346</span><span data-l="1347" class="">1347</span><span data-l="1348" class="">1348</span><span data-l="1349" class="">1349</span><span data-l="1350" class="">1350</span><span data-l="1351" class="">1351</span><span data-l="1352" class="">1352</span><span data-l="1353" class="">1353</span><span data-l="1354" class="">1354</span><span data-l="1355" class="">1355</span><span data-l="1356" class="">1356</span><span data-l="1357" class="">1357</span><span data-l="1358" class="">1358</span><span data-l="1359" class="">1359</span></div><pre class="code"><code class="language-python">    async def __process_frame(
+        self, frame: Frame, direction: FrameDirection, callback: FrameCallback | None
+    ):
+        try:
+            await self._call_event_handler(&quot;on_before_process_frame&quot;, frame)
+
+            # Process the frame.
+            await self.process_frame(frame, direction)
+            # If this frame has an associated callback, call it now.
+            if callback:
+                await callback(self, frame, direction)
+
+            await self._call_event_handler(&quot;on_after_process_frame&quot;, frame)
+        except Exception as e:
+            # The frame callback runs inside this block, so the cause of an
+            # unexpected failure can&#x27;t be attributed.
+            await self.push_error(
+                error_msg=f&quot;Error processing frame: {e}&quot;,
+                exception=e,
+                category=ErrorCategory.UNKNOWN,
+            )</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="1"><span class="ln">L1343</span>Event hook.</li><li data-idx="7" data-n="1"><span class="ln">L1346</span>⭐ Calls YOUR override.</li><li data-idx="9" data-n="2"><span class="ln">L1348–1349</span>Optional per-frame callback.</li><li data-idx="13" data-n="6"><span class="ln">L1352–1357</span>Any exception becomes an ErrorFrame (via push_error) instead of crashing the pipeline.</li></ol></div></div><div class="doclegend">Verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbt">Base process_frame: why you must call super().process_frame() first</div><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span> · <b>FrameProcessor.process_frame</b><span class="r">lines 849–876</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L849-L876" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="849" class="">849</span><span data-l="850" class="skip">850-855</span><span data-l="856" class="">856</span><span data-l="857" class="">857</span><span data-l="858" class="">858</span><span data-l="859" class="">859</span><span data-l="860" class="">860</span><span data-l="861" class="">861</span><span data-l="862" class="">862</span><span data-l="863" class="">863</span><span data-l="864" class="">864</span><span data-l="865" class="">865</span><span data-l="866" class="">866</span><span data-l="867" class="">867</span><span data-l="868" class="">868</span><span data-l="869" class="">869</span><span data-l="870" class="">870</span><span data-l="871" class="">871</span><span data-l="872" class="">872</span><span data-l="873" class="">873</span><span data-l="874" class="">874</span><span data-l="875" class="">875</span><span data-l="876" class="">876</span></div><pre class="code"><code class="language-python">    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 850-855), see repo
+        observer = self._setup.observer if self._setup else None
+        if observer:
+            data = FrameProcessed(
+                processor=self,
+                frame=frame,
+                direction=direction,
+                timestamp=self.get_clock().get_time(),
+            )
+            await observer.on_process_frame(data)
+
+        if isinstance(frame, StartFrame):
+            await self.__start(frame)
+        elif isinstance(frame, InterruptionFrame):
+            await self._start_interruption()
+            await self.stop_all_metrics()
+        elif isinstance(frame, CancelFrame):
+            await self.__cancel(frame)
+        elif isinstance(frame, (FrameProcessorPauseFrame, FrameProcessorPauseUrgentFrame)):
+            await self.__pause(frame)
+        elif isinstance(frame, (FrameProcessorResumeFrame, FrameProcessorResumeUrgentFrame)):
+            await self.__resume(frame)</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="9"><span class="ln">L856–864</span>Observers see every processed frame.</li><li data-idx="12" data-n="2"><span class="ln">L866–867</span>Base bookkeeping: start…</li><li data-idx="14" data-n="3"><span class="ln">L868–870</span>…interruption (flush queue, stop metrics)…</li><li data-idx="17" data-n="2"><span class="ln">L871–872</span>…cancel…</li><li data-idx="19" data-n="4"><span class="ln">L873–876</span>…pause/resume.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span><span class="r">lines 1035–1053</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L1035-L1053" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1035" class="">1035</span><span data-l="1036" class="skip">1036-1041</span><span data-l="1042" class="">1042</span><span data-l="1043" class="">1043</span><span data-l="1044" class="">1044</span><span data-l="1045" class="">1045</span><span data-l="1046" class="">1046</span><span data-l="1047" class="">1047</span><span data-l="1048" class="">1048</span><span data-l="1049" class="skip">1049</span><span data-l="1050" class="">1050</span><span data-l="1051" class="">1051</span><span data-l="1052" class="">1052</span><span data-l="1053" class="">1053</span></div><pre class="code"><code class="language-python">    async def push_frame(self, frame: Frame, direction: FrameDirection = FrameDirection.DOWNSTREAM):
+        # 📄 docstring hidden (lines 1036-1041), see repo
+        await self._call_event_handler(&quot;on_before_push_frame&quot;, frame)
+
+        await self.__internal_push_frame(frame, direction)
+
+        await self._call_event_handler(&quot;on_after_push_frame&quot;, frame)
+
+    async def broadcast_interruption(self):
+        # 📄 docstring hidden (lines 1049), see repo
+        logger.debug(f&quot;{self}: broadcasting interruption&quot;)
+        self.__reset_process_task()
+        await self.stop_all_metrics()
+        await self.broadcast_frame(InterruptionFrame)</code></pre></div><div class="notes"><ol><li data-idx="0" data-n="1"><span class="ln">L1035</span>⭐ The method you call to send frames on.</li><li data-idx="2" data-n="1"><span class="ln">L1042</span>Event.</li><li data-idx="4" data-n="1"><span class="ln">L1044</span>The real work (below).</li><li data-idx="8" data-n="1"><span class="ln">L1048</span>Start an interruption from any processor.</li><li data-idx="11" data-n="1"><span class="ln">L1051</span>Reset own processing first.</li><li data-idx="13" data-n="1"><span class="ln">L1053</span>Then send InterruptionFrame both ways.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span> · <b>FrameProcessor.broadcast_frame</b><span class="r">lines 1069–1085</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L1069-L1085" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1069" class="">1069</span><span data-l="1070" class="skip">1070-1079</span><span data-l="1080" class="">1080</span><span data-l="1081" class="">1081</span><span data-l="1082" class="">1082</span><span data-l="1083" class="">1083</span><span data-l="1084" class="">1084</span><span data-l="1085" class="">1085</span></div><pre class="code"><code class="language-python">    async def broadcast_frame(self, frame_cls: type[Frame], **kwargs):
+        # 📄 docstring hidden (lines 1070-1079), see repo
+        downstream_frame = frame_cls(**kwargs)
+        upstream_frame = frame_cls(**kwargs)
+        downstream_frame.broadcast_sibling_id = upstream_frame.id
+        upstream_frame.broadcast_sibling_id = downstream_frame.id
+        await self.push_frame(downstream_frame)
+        await self.push_frame(upstream_frame, FrameDirection.UPSTREAM)</code></pre></div><div class="notes"><ol><li data-idx="2" data-n="2"><span class="ln">L1080–1081</span>Two instances, one per direction…</li><li data-idx="4" data-n="2"><span class="ln">L1082–1083</span>…linked as siblings…</li><li data-idx="6" data-n="2"><span class="ln">L1084–1085</span>…pushed down and up.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span> · <b>FrameProcessor.__internal_push_frame</b><span class="r">lines 1221–1263</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L1221-L1263" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1221" class="">1221</span><span data-l="1222" class="skip">1222-1227</span><span data-l="1228" class="">1228</span><span data-l="1229" class="">1229</span><span data-l="1230" class="">1230</span><span data-l="1231" class="">1231</span><span data-l="1232" class="">1232</span><span data-l="1233" class="">1233</span><span data-l="1234" class="">1234</span><span data-l="1235" class="">1235</span><span data-l="1236" class="">1236</span><span data-l="1237" class="">1237</span><span data-l="1238" class="">1238</span><span data-l="1239" class="">1239</span><span data-l="1240" class="">1240</span><span data-l="1241" class="">1241</span><span data-l="1242" class="">1242</span><span data-l="1243" class="">1243</span><span data-l="1244" class="">1244</span><span data-l="1245" class="">1245</span><span data-l="1246" class="">1246</span><span data-l="1247" class="">1247</span><span data-l="1248" class="">1248</span><span data-l="1249" class="">1249</span><span data-l="1250" class="">1250</span><span data-l="1251" class="">1251</span><span data-l="1252" class="">1252</span><span data-l="1253" class="">1253</span><span data-l="1254" class="">1254</span><span data-l="1255" class="">1255</span><span data-l="1256" class="">1256</span><span data-l="1257" class="">1257</span><span data-l="1258" class="">1258</span><span data-l="1259" class="">1259</span><span data-l="1260" class="">1260</span><span data-l="1261" class="">1261</span><span data-l="1262" class="">1262</span><span data-l="1263" class="">1263</span></div><pre class="code"><code class="language-python">    async def __internal_push_frame(self, frame: Frame, direction: FrameDirection):
+        # 📄 docstring hidden (lines 1222-1227), see repo
+        observer = self._setup.observer if self._setup else None
+        try:
+            timestamp = self.get_clock().get_time() if self._setup else 0
+            if direction == FrameDirection.DOWNSTREAM and self._next:
+                logger.trace(&quot;Pushing {} downstream from {} to {}&quot;, frame, self, self._next)
+
+                if observer:
+                    data = FramePushed(
+                        source=self,
+                        destination=self._next,
+                        frame=frame,
+                        direction=direction,
+                        timestamp=timestamp,
+                    )
+                    await observer.on_push_frame(data)
+                await self._next.queue_frame(frame, direction)
+            elif direction == FrameDirection.UPSTREAM and self._prev:
+                logger.trace(&quot;Pushing {} upstream from {} to {}&quot;, frame, self, self._prev)
+                if observer:
+                    data = FramePushed(
+                        source=self,
+                        destination=self._prev,
+                        frame=frame,
+                        direction=direction,
+                        timestamp=timestamp,
+                    )
+                    await observer.on_push_frame(data)
+                await self._prev.queue_frame(frame, direction)
+        except Exception as e:
+            # Observers and the downstream processor run inside this
+            # block, so the cause of an unexpected failure can&#x27;t be attributed.
+            await self.push_error(
+                error_msg=f&quot;Uncaught exception: {e}&quot;,
+                exception=e,
+                category=ErrorCategory.UNKNOWN,
+            )</code></pre></div><div class="notes"><ol><li data-idx="5" data-n="1"><span class="ln">L1231</span>Downstream and there is a next processor…</li><li data-idx="8" data-n="9"><span class="ln">L1234–1242</span>…tell observers (FramePushed: source, destination, frame, direction, timestamp)…</li><li data-idx="17" data-n="1"><span class="ln">L1243</span>…⭐ hand it to the next processor's queue.</li><li data-idx="18" data-n="1"><span class="ln">L1244</span>Upstream: same, toward the previous processor.</li><li data-idx="29" data-n="1"><span class="ln">L1255</span>⭐</li><li data-idx="30" data-n="6"><span class="ln">L1256–1261</span>Failures become ErrorFrames.</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<div class="cb"><div class="cbh"><span class="f">src/pipecat/processors/frame_processor.py</span> · <b>FrameProcessor._start_interruption</b><span class="r">lines 1161–1188</span><a class="gh" href="https://github.com/pipecat-ai/pipecat/blob/33b076d79a874f56224bd90b13f656179452c99f/src/pipecat/processors/frame_processor.py#L1161-L1188" target="_blank" rel="noopener">view on GitHub @ 33b076d ↗</a></div><div class="cbody"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span data-l="1161" class="">1161</span><span data-l="1162" class="skip">1162</span><span data-l="1163" class="">1163</span><span data-l="1164" class="">1164</span><span data-l="1165" class="">1165</span><span data-l="1166" class="">1166</span><span data-l="1167" class="">1167</span><span data-l="1168" class="">1168</span><span data-l="1169" class="">1169</span><span data-l="1170" class="">1170</span><span data-l="1171" class="">1171</span><span data-l="1172" class="">1172</span><span data-l="1173" class="">1173</span><span data-l="1174" class="">1174</span><span data-l="1175" class="">1175</span><span data-l="1176" class="">1176</span><span data-l="1177" class="">1177</span><span data-l="1178" class="">1178</span><span data-l="1179" class="">1179</span><span data-l="1180" class="">1180</span><span data-l="1181" class="">1181</span><span data-l="1182" class="">1182</span><span data-l="1183" class="">1183</span><span data-l="1184" class="">1184</span><span data-l="1185" class="">1185</span><span data-l="1186" class="">1186</span><span data-l="1187" class="">1187</span><span data-l="1188" class="">1188</span></div><pre class="code"><code class="language-python">    async def _start_interruption(self):
+        # 📄 docstring hidden (lines 1162), see repo
+        try:
+            current = self.__process_current_frame
+            current_is_uninterruptible = current is not None and not current.interruptible
+            if current_is_uninterruptible:
+                # The frame currently being processed is uninterruptible, so we
+                # must not cancel it. Just flush non-uninterruptible frames from
+                # the queue; any uninterruptible ones will be kept and processed
+                # after the current frame finishes.
+                self.__reset_process_queue()
+            else:
+                # Cancel and re-create the process task. Previously this branch
+                # was skipped when the queue contained an uninterruptible frame,
+                # which caused slow non-uninterruptible frames to block
+                # interruptions. Uninterruptible queued frames are safe here
+                # because __create_process_task calls __reset_process_queue
+                # internally, which always preserves them.
+                await self.__cancel_process_task()
+                self.__create_process_task()
+        except Exception as e:
+            await self.push_error(
+                error_msg=f&quot;Uncaught exception handling _start_interruption: {e}&quot;,
+                exception=e,
+                # A broad catch: this may not have come from this processor at
+                # all, so its cause can&#x27;t be attributed.
+                category=ErrorCategory.UNKNOWN,
+            )</code></pre></div><div class="notes"><ol><li data-idx="4" data-n="1"><span class="ln">L1165</span>Is the frame in progress uninterruptible?</li><li data-idx="10" data-n="1"><span class="ln">L1171</span>Yes → don't cancel it; just flush interruptible frames from the queue.</li><li data-idx="18" data-n="2"><span class="ln">L1179–1180</span>No → cancel the process task and create a new one (uninterruptible queued frames are preserved).</li></ol></div></div><div class="doclegend">📄 Docstrings are folded into one marker line to keep this short; every other line is verbatim from the repo at this commit. Hover a note to highlight its line.</div></div>
+<h2>Write your own processor (pattern)</h2>
+<p>Not repo code, just the minimal shape that follows the rules above (call super, push what you don't handle):</p>
+<div class="cb"><div class="cbh"><span class="f">my_processor.py</span><span class="r">illustration</span></div><div class="cbody full"><div class="codewrap"><div class="hl-overlay"></div><div class="gut"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></div><pre class="code"><code class="language-python">from pipecat.frames.frames import Frame, TextFrame
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+
+class Shout(FrameProcessor):
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)   # always first
+        if isinstance(frame, TextFrame) and direction == FrameDirection.DOWNSTREAM:
+            await self.push_frame(TextFrame(frame.text.upper()), direction)
+        else:
+            await self.push_frame(frame, direction)       # pass everything else on</code></pre></div></div></div>
+<div class="call warn"><span class="h">⚠️ Keep process_frame fast:</span>Slow work (a model call, blocking I/O) blocks every frame behind it. Use <code>self.create_task(...)</code> and push the result later (AGENTS.md rule).</div>
+
+<button class="donebtn" id="donebtn" data-id="frames">✅ Mark this page as read</button>
+<div class="navpn"><a href="07-examples-getting-started.html"><small>← Previous</small>🧪 examples/getting-started</a><a class="n" href="09-transports.html"><small>Next →</small>🎧 Transports</a></div>
+<footer>Source: <a href="https://github.com/pipecat-ai/pipecat/tree/33b076d79a874f56224bd90b13f656179452c99f" target="_blank" rel="noopener">github.com/pipecat-ai/pipecat @ 33b076d79a874f56224bd90b13f656179452c99f</a> (committed 2026-12-04T10:03:46-03:00). Code excerpts © Daily, BSD 2-Clause License. Built offline; highlight.js bundled locally (BSD-3-Clause).</footer>
+</main></div><script src="assets/vendor/highlight.min.js"></script><script src="assets/app.js"></script></body></html>
